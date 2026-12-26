@@ -28,6 +28,13 @@ button,a{color:inherit;-webkit-tap-highlight-color:transparent;}
 @media (hover:hover) and (pointer:fine){*{cursor:none !important;}}
 [hidden]{display:none !important;}
 
+/* arriving from the front page: one dot opens into the library */
+#seed{position:fixed;left:50%;top:50%;width:32px;height:32px;margin:-16px;border-radius:50%;background:#4488ff;z-index:5;pointer-events:none;}
+#home,#counter,#zoomBtns,#searchOpen,#siteTitle,#legend{transition:opacity .45s;}
+.opening #home,.opening #counter,.opening #zoomBtns,.opening #searchOpen,.opening #siteTitle,.opening #legend{opacity:0;}
+.opening.at-once #home,.opening.at-once #counter,.opening.at-once #zoomBtns,.opening.at-once #searchOpen,.opening.at-once #siteTitle,.opening.at-once #legend{transition:none;}
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+
 /* corners */
 #home{position:fixed;top:6px;left:6px;z-index:10;padding:12px;font-size:13px;color:rgba(255,255,255,0.85);text-decoration:none;}
 #home:hover{color:#fff;text-decoration:underline;}
@@ -101,6 +108,7 @@ button.sr:hover{color:#fff;}
 <body>
 <canvas id="gc"></canvas>
 <canvas id="uc"></canvas>
+<div id="seed" hidden></div>
 <a id="home" href="./">← jochive</a>
 <div id="counter"></div>
 <div id="zoomBtns"><button class="zbtn" id="zi" aria-label="zoom in">+</button><button class="zbtn" id="zo" aria-label="zoom out">−</button></div>
@@ -173,7 +181,8 @@ function homeZoom(){return Math.max(0.4,Math.min(1,W/690,H/760));}
 let camX=0,camY=0,zoom=homeZoom();
 let targetCamX=0,targetCamY=0,targetZoom=zoom;
 window.addEventListener('resize',()=>{resize();if(!focusedCat&&Math.hypot(targetCamX,targetCamY)<1)targetZoom=homeZoom();});
-function w2s(wx,wy){return{x:(wx+camX)*zoom+W/2,y:(wy+camY)*zoom+H/2};}
+let spread=1; // 0 while the library is still a single dot
+function w2s(wx,wy){return{x:(wx*spread+camX)*zoom+W/2,y:(wy*spread+camY)*zoom+H/2};}
 function s2w(sx,sy){return{x:(sx-W/2)/zoom-camX,y:(sy-H/2)/zoom-camY};}
 
 // ── NODES ──
@@ -483,6 +492,31 @@ function loop(){
 
 for(let i=0;i<300;i++)simulate(); // settle before the first frame
 requestAnimationFrame(loop);
+
+// ── ARRIVING AND LEAVING ──
+const seedDot=document.getElementById('seed');let opening=0;
+function unfold(from,to,ms,done){
+  const id=++opening,t0=performance.now();
+  seedDot.hidden=false;document.body.classList.add('opening');document.body.classList.toggle('at-once',to===1);
+  const tick=now=>{
+    if(id!==opening)return;
+    const t=Math.max(0,Math.min(1,(now-t0)/ms)),v=from+(to-from)*(t<.5?4*t**3:1-(-2*t+2)**3/2);
+    spread=v;gc.style.opacity=Math.min(1,v*1.5);
+    seedDot.style.opacity=1-Math.max(0,(v-.45)/.55);seedDot.style.transform=`scale(${1-.25*v})`;
+    if(to&&t>.55)document.body.classList.remove('opening');
+    if(t<1)requestAnimationFrame(tick);else done();
+  };
+  tick(t0);
+}
+function openUp(){unfold(0,1,950,()=>{seedDot.hidden=true;gc.style.opacity='';});}
+let travel=null;try{travel=sessionStorage.travel;delete sessionStorage.travel;}catch{}
+if(travel==='library'&&!calm)openUp();
+document.getElementById('home').addEventListener('click',e=>{
+  if(calm||e.metaKey||e.ctrlKey||e.shiftKey)return;
+  e.preventDefault();targetCamX=targetCamY=0;
+  unfold(1,0,560,()=>{try{sessionStorage.travel='home';}catch{}location.href='./';});
+});
+window.addEventListener('pageshow',e=>{if(e.persisted&&!calm)openUp();});
 
 // ── INTERACTION ──
 const pointers=new Map();
