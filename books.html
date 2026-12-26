@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>jo's library</title>
+<meta name="description" content="an archive of the books i own"/>
+<meta property="og:type" content="website"/>
+<meta property="og:url" content="https://de-jpg.github.io/jochive/books.html"/>
+<meta property="og:title" content="jo's library"/>
+<meta property="og:description" content="an archive of the books i own"/>
+<meta property="og:image" content="https://de-jpg.github.io/jochive/preview.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:image:alt" content="josiah prince gomez in red letters on black"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23dc3232'/%3E%3C/svg%3E"/>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:'Courier New',Courier,monospace;color:rgba(255,255,255,0.8);}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;}
+#gc{touch-action:none;}
+#uc{z-index:400;pointer-events:none;}
+button,input,a{font-family:inherit;}
+button,a{color:inherit;-webkit-tap-highlight-color:transparent;}
+:focus-visible{outline:2px solid #fff;outline-offset:3px;}
+@media (hover:hover) and (pointer:fine){*{cursor:none !important;}}
+[hidden]{display:none !important;}
+
+/* corners */
+#home{position:fixed;top:6px;left:6px;z-index:10;padding:12px;font-size:13px;color:rgba(255,255,255,0.85);text-decoration:none;}
+#home:hover{color:#fff;text-decoration:underline;}
+#counter{position:fixed;top:48px;left:18px;font-size:13px;color:rgba(255,255,255,0.65);z-index:10;pointer-events:none;}
+#zoomBtns{position:fixed;top:78px;left:18px;display:flex;flex-direction:column;gap:8px;z-index:10;}
+.zbtn{width:44px;height:44px;background:#000;border:1px solid rgba(255,255,255,0.3);color:rgba(255,255,255,0.8);font-size:18px;border-radius:50%;}
+.zbtn:hover{border-color:#fff;color:#fff;}
+#returnBtn{display:none;position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:20;background:#000;border:1px solid rgba(255,255,255,0.45);color:rgba(255,255,255,0.9);font-size:13px;padding:13px 18px;white-space:nowrap;}
+#returnBtn:hover{border-color:#fff;}
+#searchOpen{position:fixed;top:6px;right:6px;z-index:10;background:none;border:none;color:rgba(255,255,255,0.7);font-size:13px;padding:14px 12px;}
+#searchOpen:hover{color:#fff;}
+#siteTitle{position:fixed;bottom:6px;right:6px;font-size:13px;color:rgba(255,255,255,0.6);z-index:10;padding:14px 12px;text-decoration:none;}
+#siteTitle:hover{color:#fff;}
+#legend{position:fixed;bottom:18px;left:18px;z-index:10;pointer-events:none;}
+.li{display:flex;align-items:center;gap:8px;margin-top:4px;}
+.ld{width:8px;height:8px;border-radius:50%;}
+.ld.out{border:1.5px solid rgba(255,255,255,0.75);}
+.ll{font-size:12px;color:rgba(255,255,255,0.65);}
+@media (max-width:600px){#legend .cat{display:none;}#returnBtn{bottom:66px;}}
+
+/* book card, search and loan form share one panel */
+.panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(430px,calc(100vw - 28px));max-height:84vh;max-height:84dvh;overflow-y:auto;overscroll-behavior:contain;background:#050505;border:1px solid rgba(255,255,255,0.22);padding:26px 24px 24px;}
+#detailCard{z-index:100;opacity:0;visibility:hidden;transition:opacity 0.2s;}
+#detailCard.open{opacity:1;visibility:visible;}
+.x{position:absolute;top:6px;right:6px;width:44px;height:44px;background:none;border:none;color:rgba(255,255,255,0.65);font-size:16px;}
+.x:hover{color:#fff;}
+.di{font-size:12px;color:rgba(255,255,255,0.6);margin-bottom:14px;padding-right:36px;}
+.ddot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;}
+.dt{font-size:21px;color:#fff;font-weight:normal;line-height:1.3;margin-bottom:8px;overflow-wrap:break-word;}
+.da{font-size:14px;color:rgba(255,255,255,0.8);margin-bottom:4px;}
+.dc,.dtg{font-size:13px;color:rgba(255,255,255,0.62);line-height:1.6;text-transform:lowercase;}
+.ds{font-size:14px;color:#fff;margin-top:14px;}
+.drl{margin-top:18px;}
+.drlb{font-size:12px;color:rgba(255,255,255,0.6);margin-bottom:6px;}
+.drt{display:inline-block;background:none;font-size:12px;text-align:left;color:rgba(255,255,255,0.75);border:1px solid rgba(255,255,255,0.2);padding:8px 10px;margin:0 6px 6px 0;}
+.drt:hover{border-color:rgba(255,255,255,0.6);color:#fff;}
+.pics{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin-bottom:8px;}
+.pics img{display:block;height:min(230px,26vh);width:auto;max-width:100%;object-fit:contain;object-position:left;flex:none;scroll-snap-align:start;}
+.credit{font-size:12px;color:rgba(255,255,255,0.6);margin-bottom:16px;}
+.dac{display:flex;gap:10px;margin-top:20px;}
+.btn{flex:1;min-height:46px;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid rgba(255,255,255,0.3);color:rgba(255,255,255,0.8);font-size:13px;padding:10px;text-decoration:none;text-align:center;}
+.btn:hover{border-color:#fff;color:#fff;}
+.btn.main{background:#fff;border-color:#fff;color:#000;}
+.btn.main:hover{background:rgba(255,255,255,0.85);}
+.btn:disabled{background:transparent;border-color:rgba(255,255,255,0.2);color:rgba(255,255,255,0.62);}
+
+#detailCard .dac{position:sticky;bottom:-24px;background:#050505;margin:8px 0 -24px;padding:12px 0 24px;}
+#searchBox{z-index:150;display:none;}
+#searchBox.open{display:block;}
+.field{width:100%;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,0.45);border-radius:0;color:#fff;font-size:16px;padding:10px 0;outline:none;}
+.field:focus{border-bottom-color:#fff;box-shadow:0 1px 0 #fff;}
+.field::placeholder{color:rgba(255,255,255,0.5);}
+#searchBox .field{width:calc(100% - 30px);}
+#searchResults{margin-top:10px;}
+.sr{display:block;width:100%;text-align:left;background:none;border:none;border-bottom:1px solid rgba(255,255,255,0.12);padding:11px 0;font-size:14px;color:rgba(255,255,255,0.85);}
+button.sr:hover{color:#fff;}
+.src{display:block;font-size:12px;color:rgba(255,255,255,0.6);margin-top:3px;text-transform:lowercase;}
+
+#dim{position:fixed;inset:0;z-index:90;background:transparent;pointer-events:none;transition:background 0.25s;}
+#dim.on{background:rgba(0,0,0,0.75);pointer-events:auto;}
+
+#loanModal{display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.85);}
+#loanModal.active{display:block;}
+#loanModal h2{font-size:17px;font-weight:normal;color:#fff;line-height:1.35;padding-right:34px;}
+#loanModal p{font-size:13px;line-height:1.6;color:rgba(255,255,255,0.7);margin:10px 0 0;}
+#loanModal label{display:block;font-size:13px;color:rgba(255,255,255,0.75);margin-top:18px;}
+.le{font-size:13px;line-height:1.5;color:#ff8f98;margin-top:14px;}
+@media (prefers-reduced-motion:reduce){*{transition:none !important;}}
+</style>
+</head>
+<body>
+<canvas id="gc"></canvas>
+<canvas id="uc"></canvas>
+<a id="home" href="./">← jochive</a>
+<div id="counter"></div>
+<div id="zoomBtns"><button class="zbtn" id="zi" aria-label="zoom in">+</button><button class="zbtn" id="zo" aria-label="zoom out">−</button></div>
+<button id="searchOpen">search</button>
+<button id="returnBtn">← back to all books</button>
+<div id="legend"></div>
+<a id="siteTitle" href="admin.html">jo's library</a>
+<div id="dim"></div>
+<div id="searchBox" class="panel" role="dialog" aria-label="search books">
+  <button class="x" id="searchClose" aria-label="close">✕</button>
+  <input class="field" type="text" id="searchInput" placeholder="title, author or subject" aria-label="search books" autocomplete="off"/>
+  <div id="searchResults"></div>
+</div>
+<div id="detailCard" class="panel" role="dialog" aria-labelledby="dcT">
+  <button class="x" id="dcClose" aria-label="close">✕</button>
+  <div class="di" id="dcI"></div>
+  <div class="pics" id="dcPics" hidden></div>
+  <div class="credit" id="dcCredit" hidden>cover from <a href="https://openlibrary.org" target="_blank" rel="noopener">open library</a></div>
+  <div class="dt" id="dcT"></div>
+  <div class="da" id="dcA"></div>
+  <div class="dc" id="dcC"></div>
+  <div class="dtg" id="dcG"></div>
+  <div class="ds" id="dcS"></div>
+  <div class="drl" id="dcRel"></div>
+  <div class="dac">
+    <button class="btn main" id="loanBtn">request loan</button>
+    <a class="btn" id="grBtn" href="#" target="_blank" rel="noopener">goodreads ↗</a>
+  </div>
+</div>
+<div id="loanModal" role="dialog" aria-labelledby="lmTitle">
+  <form class="panel" id="loanForm" novalidate>
+    <button type="button" class="x" id="loanCancel" aria-label="close">✕</button>
+    <h2 id="lmTitle"></h2>
+    <p id="lmNote">jo confirms each request. once it's confirmed, you have 7 days to pick the book up and 14 days to read it.</p>
+    <div id="lmFields">
+      <label for="nameInput">your name</label>
+      <input class="field" type="text" id="nameInput" maxlength="60" autocomplete="name"/>
+      <label for="instaInput">instagram (optional, only jo sees it)</label>
+      <input class="field" type="text" id="instaInput" maxlength="80" placeholder="@" autocapitalize="none" autocomplete="off" spellcheck="false"/>
+    </div>
+    <div class="le" id="loanErr" role="alert"></div>
+    <div class="dac"><button type="submit" class="btn main" id="loanConfirm">request loan</button></div>
+  </form>
+</div>
+
+<script src="books.js"></script>
+<script>
+// ── CONFIG ──
+const EMAILJS_PUBLIC="6cQGiB6sXH0jf6gvc";
+const EMAILJS_TEMPLATE="template_vs8ka9l";
+const EMAILJS_SERVICE="service_hjjj54d";
+
+// ── CANVAS ──
+const gc=document.getElementById('gc');
+const uc=document.getElementById('uc');
+const gx=gc.getContext('2d');
+const ux=uc.getContext('2d');
+let W,H;
+const calm=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+function resize(){
+  const d=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth;H=window.innerHeight;
+  [gc,uc].forEach(c=>{c.width=W*d;c.height=H*d;c.getContext('2d').setTransform(d,0,0,d,0,0);});
+}
+resize();
+// Zoom that fits the whole network on this screen
+function homeZoom(){return Math.max(0.4,Math.min(1,W/690,H/760));}
+
+// ── CAMERA ──
+let camX=0,camY=0,zoom=homeZoom();
+let targetCamX=0,targetCamY=0,targetZoom=zoom;
+window.addEventListener('resize',()=>{resize();if(!focusedCat&&Math.hypot(targetCamX,targetCamY)<1)targetZoom=homeZoom();});
+function w2s(wx,wy){return{x:(wx+camX)*zoom+W/2,y:(wy+camY)*zoom+H/2};}
+function s2w(sx,sy){return{x:(sx-W/2)/zoom-camX,y:(sy-H/2)/zoom-camY};}
+
+// ── NODES ──
+// Center node = search engine
+const centerNode={id:'center',x:0,y:0,vx:0,vy:0,isCenter:true};
+// Category nodes arranged in circle around center
+const CAT_R=200;
+const catNodes=CATS.map((cat,i)=>{
+  const angle=(i/CATS.length)*Math.PI*2-Math.PI/2;
+  return{id:'cat_'+cat,cat,x:Math.cos(angle)*CAT_R,y:Math.sin(angle)*CAT_R,vx:0,vy:0,isCat:true,label:cat.toLowerCase()};
+});
+// Book nodes
+const bookNodes=BOOKS.map((b,i)=>({id:'book_'+b.id,book:b,x:0,y:0,vx:0,vy:0,isBook:true}));
+
+function buildLayout(){
+  // Place book nodes around their category node
+  catNodes.forEach(cn=>{
+    const books=bookNodes.filter(bn=>bn.book.cat===cn.cat);
+    const angleStep=(Math.PI*2)/books.length;
+    const baseAngle=Math.atan2(cn.y,cn.x);
+    books.forEach((bn,i)=>{
+      const a=baseAngle+(i-(books.length-1)/2)*angleStep*0.55;
+      const r=80+Math.random()*60;
+      bn.x=cn.x+Math.cos(a)*r+(Math.random()-0.5)*30;
+      bn.y=cn.y+Math.sin(a)*r+(Math.random()-0.5)*30;
+      bn.vx=0;bn.vy=0;
+    });
+  });
+}
+buildLayout();
+
+// All nodes for physics
+function allNodes(){return[centerNode,...catNodes,...bookNodes];}
+
+// ── PHYSICS ──
+const DAMP=0.72,BOOK_REPEL=900,BOOK_ATTRACT=0.028,CAT_BOOK_IDEAL=100,CENTER_CAT_IDEAL=CAT_R;
+let simStep=0;
+
+function simulate(){
+  // Repulsion between book nodes
+  for(let i=0;i<bookNodes.length;i++){
+    for(let j=i+1;j<bookNodes.length;j++){
+      const a=bookNodes[i],b=bookNodes[j];
+      if(a.book.cat!==b.book.cat)continue;
+      const dx=a.x-b.x,dy=a.y-b.y;
+      const d2=Math.max(dx*dx+dy*dy,1);
+      if(d2>120*120)continue;
+      const f=BOOK_REPEL/d2,inv=1/Math.sqrt(d2);
+      a.vx+=dx*inv*f;a.vy+=dy*inv*f;
+      b.vx-=dx*inv*f;b.vy-=dy*inv*f;
+    }
+  }
+  // Attraction: book → its cat node
+  bookNodes.forEach(bn=>{
+    const cn=catNodes.find(c=>c.cat===bn.book.cat);
+    if(!cn)return;
+    const dx=cn.x-bn.x,dy=cn.y-bn.y;
+    const d=Math.sqrt(dx*dx+dy*dy)+0.01;
+    const f=(d-CAT_BOOK_IDEAL)*BOOK_ATTRACT;
+    bn.vx+=(dx/d)*f;bn.vy+=(dy/d)*f;
+  });
+  // Cat nodes stay in place (fixed)
+  // Integrate books only
+  bookNodes.forEach(n=>{n.vx*=DAMP;n.vy*=DAMP;n.x+=n.vx;n.y+=n.vy;});
+}
+
+// ── DRAW GRAPH ──
+let hoveredBook=null,selectedBook=null,focusedCat=null;
+let hoveredCat=null;
+
+function hexA(hex,a){
+  const n=parseInt(hex.replace('#',''),16);
+  return`rgba(${(n>>16)&0xff},${(n>>8)&0xff},${n&0xff},${a})`;
+}
+
+function getConnectedBooks(bn){
+  // Books connected: same sub, or same author
+  const b=bn.book;
+  return bookNodes.filter(other=>{
+    if(other===bn)return false;
+    return other.book.sub===b.sub||(b.author!=='N/A'&&other.book.author===b.author);
+  });
+}
+
+// ── COVERS ──
+// Dots grow into covers as you zoom in, or as soon as a category is open.
+let coverAmount=0,loading=0;
+function coverImage(b){
+  if(!b.cover||b.img===null)return null;
+  if(!b.img){
+    if(loading>=6)return null;
+    loading++;
+    const im=b.img=new Image();
+    im.onload=()=>{loading--;im.at=performance.now();};
+    im.onerror=()=>{loading--;b.img=null;};
+    im.src=photoUrl(b.cover,'M');
+    return null;
+  }
+  return b.img.at?b.img:null;
+}
+// Size on screen of a book's cover, or null while it is still a dot
+function coverBox(bn){
+  const im=bn.book.img;
+  if(!coverAmount||!im||!im.at)return null;
+  const k=Math.min(34/im.naturalWidth,40/im.naturalHeight)*zoom*(focusedCat?1:0.76);
+  return{w:im.naturalWidth*k,h:im.naturalHeight*k};
+}
+function drawCover(bn,s,al,big){
+  const im=coverImage(bn.book),box=coverBox(bn);
+  if(!im||!box)return 0;
+  const a=coverAmount*(calm?1:Math.min(1,(performance.now()-im.at)/300)),g=(0.4+0.6*a)*(big?1.18:1);
+  const w=box.w*g,h=box.h*g,out=getStatus(bn.book);
+  gx.globalAlpha=a;
+  gx.fillStyle='#000';gx.fillRect(s.x-w/2,s.y-h/2,w,h);
+  gx.globalAlpha=a*(out?0.35:al);
+  gx.drawImage(im,s.x-w/2,s.y-h/2,w,h);
+  gx.globalAlpha=a;
+  if(out||big){gx.strokeStyle=out?'#fff':CAT_COLORS[bn.book.cat];gx.lineWidth=1.5;gx.strokeRect(s.x-w/2,s.y-h/2,w,h);}
+  gx.globalAlpha=1;
+  return w/2;
+}
+
+function drawGraph(){
+  const near=focusedCat?1:Math.max(0,Math.min(1,(zoom-1.35)/0.45));
+  coverAmount=calm?near:coverAmount+(near-coverAmount)*0.12;
+  if(coverAmount<0.01)coverAmount=0;
+  gx.clearRect(0,0,W,H);
+  const connected=new Set(hoveredBook?getConnectedBooks(hoveredBook):[]);
+
+  const filteredBooks=focusedCat?bookNodes.filter(bn=>bn.book.cat===focusedCat):bookNodes;
+  const visibleCatNodes=focusedCat?catNodes.filter(c=>c.cat===focusedCat):catNodes;
+
+  // ── EDGES ──
+  // Center → cat nodes
+  if(!focusedCat){
+    catNodes.forEach(cn=>{
+      const sc=w2s(centerNode.x,centerNode.y);
+      const sn=w2s(cn.x,cn.y);
+      const col=CAT_COLORS[cn.cat];
+      const g=gx.createLinearGradient(sc.x,sc.y,sn.x,sn.y);
+      g.addColorStop(0,hexA(col,0.35));g.addColorStop(1,hexA(col,0.08));
+      gx.strokeStyle=g;gx.lineWidth=1.2;
+      gx.beginPath();gx.moveTo(sc.x,sc.y);gx.lineTo(sn.x,sn.y);gx.stroke();
+    });
+  }
+
+  // Cat → book edges
+  filteredBooks.forEach(bn=>{
+    const cn=catNodes.find(c=>c.cat===bn.book.cat);
+    if(!cn)return;
+    const sc=w2s(cn.x,cn.y);
+    const sb=w2s(bn.x,bn.y);
+    const col=CAT_COLORS[bn.book.cat];
+    const isHovConn=connected.has(bn);
+    const isHovSelf=hoveredBook===bn;
+    const al=isHovSelf?0.7:isHovConn?0.5:(hoveredBook?0.08:0.28);
+    const lw=isHovConn||isHovSelf?1.5:0.6;
+    const g=gx.createLinearGradient(sc.x,sc.y,sb.x,sb.y);
+    g.addColorStop(0,hexA(col,al));g.addColorStop(1,hexA(col,al*0.5));
+    gx.strokeStyle=g;gx.lineWidth=lw;
+    gx.beginPath();gx.moveTo(sc.x,sc.y);gx.lineTo(sb.x,sb.y);gx.stroke();
+    // Connected book→book edges on hover
+    if(isHovConn&&hoveredBook){
+      const sh=w2s(hoveredBook.x,hoveredBook.y);
+      gx.strokeStyle=hexA(col,0.3);gx.lineWidth=0.6;
+      gx.setLineDash([3,4]);
+      gx.beginPath();gx.moveTo(sh.x,sh.y);gx.lineTo(sb.x,sb.y);gx.stroke();
+      gx.setLineDash([]);
+    }
+  });
+
+  // ── BOOK NODES ──
+  const labels=[];
+  // the hovered book is drawn last, so nothing covers it
+  [...filteredBooks].sort((a,b)=>(a===hoveredBook)-(b===hoveredBook)).forEach(bn=>{
+    const s=w2s(bn.x,bn.y);
+    if(s.x<-40||s.x>W+40||s.y<-40||s.y>H+40)return;
+    const col=CAT_COLORS[bn.book.cat];
+    const isHov=hoveredBook===bn,isSel=selectedBook===bn;
+    const isConn=!isHov&&connected.has(bn);
+    let r=(isSel?7:isHov?6.5:isConn?5:4)*Math.max(0.8,Math.min(zoom*1.1,2));
+    const al=isHov||isSel?1:isConn?0.9:(hoveredBook?0.3:0.9);
+    if(isHov||isSel||isConn){
+      const g=gx.createRadialGradient(s.x,s.y,0,s.x,s.y,r*5);
+      g.addColorStop(0,hexA(col,isHov||isSel?0.45:0.2));g.addColorStop(1,'transparent');
+      gx.fillStyle=g;gx.beginPath();gx.arc(s.x,s.y,r*5,0,Math.PI*2);gx.fill();
+    }
+    // A book that is out is a ring, not a dot
+    gx.beginPath();gx.arc(s.x,s.y,r,0,Math.PI*2);
+    if(getStatus(bn.book)){gx.fillStyle='#000';gx.fill();gx.strokeStyle=hexA(col,al);gx.lineWidth=1.6;gx.stroke();}
+    else{gx.fillStyle=hexA(col,al);gx.fill();}
+    if(coverAmount)r=drawCover(bn,s,hoveredBook&&!isHov&&!isConn?0.35:1,isHov||isSel)||r;
+    else if(isSel){gx.strokeStyle=col;gx.lineWidth=1.5;gx.beginPath();gx.arc(s.x,s.y,r+5,0,Math.PI*2);gx.stroke();}
+
+    // Label on hover
+    if(isHov){
+      gx.font=`13px 'Courier New',monospace`;gx.textAlign='left';
+      const lbl=bn.book.title;
+      const tw=gx.measureText(lbl).width;
+      const lx=Math.max(6,Math.min(s.x+r+6,W-tw-8)),ly=s.y+4;
+      labels.push(()=>{gx.textAlign='left';gx.font=`13px 'Courier New',monospace`;gx.fillStyle='rgba(0,0,0,0.92)';gx.fillRect(lx-4,ly-13,tw+8,19);
+      gx.fillStyle='#fff';gx.fillText(lbl,lx,ly);});
+    }
+    // Show connected book titles on hover
+    if(isConn&&hoveredBook&&!coverAmount){
+      const lbl=bn.book.title.slice(0,25)+(bn.book.title.length>25?'…':'');
+      gx.font=`12px 'Courier New',monospace`;gx.textAlign='left';
+      const tw=gx.measureText(lbl).width;
+      const lx=s.x+r+4,ly=s.y+3;
+      gx.fillStyle='rgba(0,0,0,0.7)';gx.fillRect(lx-2,ly-11,tw+4,16);
+      gx.fillStyle=col;gx.fillText(lbl,lx,ly);
+    }
+  });
+
+  // ── CAT NODES ──
+  visibleCatNodes.forEach(cn=>{
+    const s=w2s(cn.x,cn.y);
+    const col=CAT_COLORS[cn.cat];
+    const isHov=hoveredCat===cn.id,isFoc=focusedCat===cn.cat;
+    const r=(isFoc?14:isHov?13:10)*Math.max(0.75,Math.min(zoom,1.5));
+    const g=gx.createRadialGradient(s.x,s.y,0,s.x,s.y,r*5);
+    g.addColorStop(0,hexA(col,isHov||isFoc?0.45:0.25));g.addColorStop(1,'transparent');
+    gx.fillStyle=g;gx.beginPath();gx.arc(s.x,s.y,r*5,0,Math.PI*2);gx.fill();
+    gx.fillStyle=col;gx.beginPath();gx.arc(s.x,s.y,r,0,Math.PI*2);gx.fill();
+    // Label
+    gx.font=`bold ${Math.round(13*Math.max(0.93,Math.min(zoom,1.2)))}px 'Courier New',monospace`;
+    gx.textAlign='center';
+    gx.fillStyle=isHov||isFoc?'#fff':'rgba(255,255,255,0.85)';
+    gx.fillText(cn.label,s.x,s.y-r-8);
+  });
+
+  // ── CENTER NODE ──
+  if(!focusedCat){
+    const sc=w2s(centerNode.x,centerNode.y);
+    const r=12*Math.max(0.8,Math.min(zoom,1.5));
+    const g=gx.createRadialGradient(sc.x,sc.y,0,sc.x,sc.y,r*4);
+    g.addColorStop(0,'rgba(255,255,255,0.3)');g.addColorStop(1,'transparent');
+    gx.fillStyle=g;gx.beginPath();gx.arc(sc.x,sc.y,r*4,0,Math.PI*2);gx.fill();
+    gx.fillStyle='rgba(255,255,255,0.85)';
+    gx.beginPath();gx.arc(sc.x,sc.y,r,0,Math.PI*2);gx.fill();
+    gx.font=`13px 'Courier New',monospace`;gx.textAlign='center';
+    gx.fillStyle='rgba(255,255,255,0.85)';
+    gx.fillText('search',sc.x,sc.y+r+14);
+  }
+
+  labels.forEach(f=>f());
+
+  document.getElementById('counter').textContent=focusedCat?`${filteredBooks.length} of ${N} books`:`${N} books`;
+}
+
+// ── CURSOR + UI CANVAS ──
+let mouseX=W/2,mouseY=H/2;
+let mouseOn=false; // true only for a real mouse, never for touch
+window.addEventListener('pointermove',e=>{mouseOn=e.pointerType==='mouse'&&matchMedia('(any-hover:hover)').matches;mouseX=e.clientX;mouseY=e.clientY;});
+
+function drawCursor(){
+  ux.clearRect(0,0,W,H);
+  if(!mouseOn){hoveredBook=null;hoveredCat=null;return;}
+  const panelOpen=document.getElementById('dim').classList.contains('on');
+  if(panelOpen){hoveredBook=null;hoveredCat=null;}
+  if(!panelOpen){
+    // Lines to nearest 5 dots
+    const REACH=140,COUNT=5;
+    const all=focusedCat?bookNodes.filter(bn=>bn.book.cat===focusedCat):bookNodes;
+    const cands=[];
+    all.forEach(bn=>{
+      const s=w2s(bn.x,bn.y);
+      const d=Math.hypot(s.x-mouseX,s.y-mouseY);
+      if(d<REACH)cands.push({d,s});
+    });
+    cands.sort((a,b)=>a.d-b.d);
+    cands.slice(0,COUNT).forEach(c=>{
+      ux.strokeStyle=`rgba(255,255,255,${0.5*(1-c.d/REACH)})`;
+      ux.lineWidth=0.5;
+      ux.beginPath();ux.moveTo(mouseX,mouseY);ux.lineTo(c.s.x,c.s.y);ux.stroke();
+    });
+    // Hover detection
+    const hit=pick(mouseX,mouseY,14);
+    hoveredBook=hit&&hit.isBook?hit:null;
+    hoveredCat=hit&&hit.isCat?hit.id:null;
+  }
+  // Cursor dot
+  ux.fillStyle='rgba(255,255,255,0.9)';
+  ux.beginPath();ux.arc(mouseX,mouseY,4,0,Math.PI*2);ux.fill();
+  ux.strokeStyle='rgba(0,0,0,0.8)';ux.lineWidth=1.5;
+  ux.beginPath();ux.arc(mouseX,mouseY,5,0,Math.PI*2);ux.stroke();
+}
+
+// ── LOOP ──
+let last=Date.now();
+function loop(){
+  const now=Date.now();
+  const dt=(now-last)/1000;last=now;
+  {
+    // Lerp camera
+    if(calm){camX=targetCamX;camY=targetCamY;zoom=targetZoom;}
+    camX+=(targetCamX-camX)*0.08;
+    camY+=(targetCamY-camY)*0.08;
+    zoom+=(targetZoom-zoom)*0.06;
+    if(simStep<800)simulate();
+    simStep++;
+    drawGraph();
+  }
+  drawCursor();
+  requestAnimationFrame(loop);
+}
+
+for(let i=0;i<300;i++)simulate(); // settle before the first frame
+requestAnimationFrame(loop);
+
+// ── INTERACTION ──
+const pointers=new Map();
+let moved=0,pinched=false;
+function zoomAt(x,y,z){ // keep the point under (x,y) still while zooming
+  z=Math.max(0.3,Math.min(8,z));
+  const wx=(x-W/2)/targetZoom-targetCamX,wy=(y-H/2)/targetZoom-targetCamY;
+  targetZoom=z;
+  targetCamX=(x-W/2)/z-wx;targetCamY=(y-H/2)/z-wy;
+}
+function follow(){camX=targetCamX;camY=targetCamY;zoom=targetZoom;}
+function pick(x,y,reach){
+  let best=null,bd=reach;
+  const test=(n,bonus)=>{const s=w2s(n.x,n.y),d=Math.hypot(s.x-x,s.y-y)-bonus;if(d<bd){bd=d;best=n;}};
+  if(!focusedCat)test(centerNode,8);
+  catNodes.forEach(n=>{if(!focusedCat||n.cat===focusedCat)test(n,6);});
+  bookNodes.forEach(n=>{
+    if(focusedCat&&n.book.cat!==focusedCat)return;
+    const c=coverBox(n);
+    if(c){const s=w2s(n.x,n.y),dx=Math.abs(s.x-x),dy=Math.abs(s.y-y);if(dx<c.w/2&&dy<c.h/2){const d=Math.hypot(dx,dy)-1000;if(d<bd){bd=d;best=n;}}}
+    else test(n,0);
+  });
+  return best;
+}
+gc.addEventListener('pointerdown',e=>{
+  if(e.button>0)return;
+  gc.setPointerCapture(e.pointerId);
+  if(!pointers.size){moved=0;pinched=false;}
+  pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size>1)pinched=true;
+});
+gc.addEventListener('pointermove',e=>{
+  const p=pointers.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;
+  if(pointers.size===1){
+    moved+=Math.hypot(dx,dy);
+    if(moved>6){targetCamX+=dx/zoom;targetCamY+=dy/zoom;}
+    p.x=e.clientX;p.y=e.clientY;
+  }else if(pointers.size===2){
+    const o=[...pointers].find(([id])=>id!==e.pointerId)[1];
+    const before=Math.hypot(p.x-o.x,p.y-o.y);
+    p.x=e.clientX;p.y=e.clientY;
+    const after=Math.hypot(p.x-o.x,p.y-o.y);
+    targetCamX+=dx/2/targetZoom;targetCamY+=dy/2/targetZoom;
+    if(before>0)zoomAt((p.x+o.x)/2,(p.y+o.y)/2,targetZoom*after/before);
+    follow();
+  }
+});
+function lift(e){
+  if(!pointers.delete(e.pointerId)||e.type==='pointercancel')return;
+  if(pointers.size||pinched||moved>6)return;
+  const n=pick(e.clientX,e.clientY,e.pointerType==='mouse'?14:24);
+  if(!n)return;
+  if(n.isCenter)openSearch();
+  else if(n.isCat)focusedCat===n.cat?returnToFull():focusCat(n.cat);
+  else openBook(n);
+}
+gc.addEventListener('pointerup',lift);
+gc.addEventListener('pointercancel',lift);
+gc.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,targetZoom*(e.deltaY<0?1.12:0.9));},{passive:false});
+document.getElementById('zi').onclick=()=>zoomAt(W/2,H/2,targetZoom*1.25);
+document.getElementById('zo').onclick=()=>zoomAt(W/2,H/2,targetZoom/1.25);
+window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){
+    if(document.getElementById('loanModal').classList.contains('active'))closeLoan();
+    else if(document.getElementById('dim').classList.contains('on')){closeSearch();closeCard();}
+    else if(focusedCat)returnToFull();
+  }
+  if(e.key==='/'&&!/INPUT/.test(document.activeElement.tagName)){e.preventDefault();closeCard();openSearch();}
+});
+
+// ── FOCUS CAT ──
+function focusCat(cat){
+  focusedCat=cat;closeCard();
+  // Rearrange books of this cat in a nice circular pattern around cat node
+  const cn=catNodes.find(c=>c.cat===cat);
+  const books=bookNodes.filter(bn=>bn.book.cat===cat);
+  const angleStep=(Math.PI*2)/books.length;
+  books.forEach((bn,i)=>{
+    const a=i*angleStep;
+    const r=90+Math.random()*50;
+    bn.x=cn.x+Math.cos(a)*r;bn.y=cn.y+Math.sin(a)*r;bn.vx=0;bn.vy=0;
+  });
+  // Zoom to this cat
+  targetCamX=-cn.x;targetCamY=-cn.y;targetZoom=Math.min(1.8,Math.min(W,H)/360);
+  document.getElementById('returnBtn').style.display='block';
+  simStep=0;
+}
+
+function returnToFull(){
+  focusedCat=null;
+  targetCamX=0;targetCamY=0;targetZoom=homeZoom();
+  document.getElementById('returnBtn').style.display='none';
+  closeCard();
+}
+document.getElementById('returnBtn').onclick=returnToFull;
+
+// ── LOAN STATUS ──
+// Shared status comes from Firestore: book key -> {state:'reserved'|'onloan', until:Date}
+let statuses=new Map(),statusAt=0;
+const requested=new Set(); // sent from this page
+function getStatus(b){
+  const st=statuses.get(b.key);
+  if(!st||(st.state==='reserved'&&st.until<new Date()))return null; // unclaimed reservations lapse
+  return st;
+}
+async function refreshStatuses(){
+  if(!window.loans||Date.now()-statusAt<20000)return;
+  statusAt=Date.now();
+  try{statuses=await window.loans.statuses();if(currentBook)paintStatus();}
+  catch(e){statusAt=0;console.error('loan status:',e);}
+}
+window.addEventListener('loans-ready',refreshStatuses);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStatuses();});
+
+// ── BOOK CARD ──
+const $=id=>document.getElementById(id);
+let currentBook=null;
+function paintStatus(){
+  const b=currentBook,st=getStatus(b),lb=$('loanBtn');
+  const day=st&&st.until.toLocaleDateString('en-GB',{day:'numeric',month:'long'});
+  const late=st&&st.state==='onloan'&&st.until<new Date();
+  $('dcS').textContent=!st?'':st.state==='reserved'?'reserved':late?`on loan, was due back ${day}`:`on loan, back ${day}`;
+  lb.disabled=!!st||requested.has(b.key);
+  lb.textContent=st?(st.state==='reserved'?'reserved':'on loan'):requested.has(b.key)?'request sent':'request loan';
+}
+function openBook(bn){
+  const b=bn.book;selectedBook=bn;currentBook=b;
+  const dot=document.createElement('span');dot.className='ddot';dot.style.background=CAT_COLORS[b.cat];
+  $('dcI').replaceChildren(dot,`${b.id} of ${N}`);
+  $('dcT').textContent=b.title;
+  const pics=[b.cover,...(b.pages||[])].filter(Boolean);
+  $('dcPics').replaceChildren(...pics.map((p,i)=>{
+    const im=new Image();im.alt=p===b.cover?`cover of ${b.title}`:`page from ${b.title}`;
+    im.onerror=()=>{im.remove();if(p===b.cover)$('dcCredit').hidden=true;if(!$('dcPics').children.length)$('dcPics').hidden=true;};
+    im.src=photoUrl(p,'L');return im;
+  }));
+  $('dcPics').hidden=!pics.length;$('dcPics').scrollLeft=0;$('dcPics').tabIndex=pics.length>1?0:-1;
+  $('dcCredit').hidden=typeof b.cover!=='number';
+  $('dcA').textContent=b.author==='N/A'?'':b.author;
+  $('dcC').textContent=`${b.cat}, ${b.sub}`;
+  $('dcG').textContent=b.tags;
+  const near=getConnectedBooks(bn).slice(0,6),rel=$('dcRel');
+  rel.replaceChildren();
+  if(near.length){
+    const h=document.createElement('div');h.className='drlb';h.textContent='connected books';rel.appendChild(h);
+    near.forEach(r=>{const t=document.createElement('button');t.className='drt';t.textContent=r.book.title;t.onclick=()=>openBook(r);rel.appendChild(t);});
+  }
+  paintStatus();
+  $('grBtn').href='https://www.goodreads.com/search?q='+encodeURIComponent(b.title+' '+(b.author==='N/A'?'':b.author));
+  targetCamX=-bn.x;targetCamY=-bn.y;
+  $('dim').classList.add('on');$('detailCard').classList.add('open');$('detailCard').scrollTop=0;
+  refreshStatuses();
+}
+function closeCard(){
+  $('detailCard').classList.remove('open');$('dim').classList.remove('on');
+  selectedBook=null;currentBook=null;
+}
+$('dcClose').onclick=closeCard;
+$('dim').onclick=()=>{closeSearch();closeCard();};
+
+// ── LOAN REQUEST ──
+function closeLoan(){$('loanModal').classList.remove('active');}
+$('loanBtn').onclick=()=>{
+  $('lmTitle').textContent=currentBook.title;$('loanErr').textContent='';
+  $('loanModal').classList.add('active');$('nameInput').focus();
+};
+$('loanCancel').onclick=closeLoan;
+$('loanModal').onclick=e=>{if(e.target===$('loanModal'))closeLoan();};
+$('loanForm').onsubmit=async e=>{
+  e.preventDefault();
+  const b=currentBook,btn=$('loanConfirm'),err=$('loanErr');
+  if(!b||btn.disabled)return;
+  const name=$('nameInput').value.trim().replace(/\s+/g,' ');
+  const insta=$('instaInput').value.trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i,'').replace(/^@/,'').replace(/[/?].*$/,'');
+  err.textContent='';
+  if(!name){err.textContent='enter your name so jo knows who is asking.';$('nameInput').focus();return;}
+  if(insta&&!/^[A-Za-z0-9._]{1,30}$/.test(insta)){err.textContent='that instagram name has characters instagram does not allow. check it or leave it empty.';$('instaInput').focus();return;}
+  btn.disabled=true;btn.textContent='sending';
+  try{
+    if(!window.loans)throw new Error('loan service did not load');
+    await Promise.race([window.loans.request(b.key,name,insta),new Promise((_,no)=>setTimeout(()=>no(new Error('timed out')),15000))]);
+    requested.add(b.key);
+    closeLoan();
+    if(currentBook===b){paintStatus();$('dcS').textContent="request sent. jo will confirm it with you.";}
+    // The request is already saved; this email only alerts jo.
+    if(window.emailjs)emailjs.send(EMAILJS_SERVICE,EMAILJS_TEMPLATE,{'user-name':insta?`${name} (@${insta})`:name,'book_title':b.title,'book_author':b.author==='N/A'?'':b.author}).catch(x=>console.error('email:',x));
+  }catch(x){
+    console.error('loan request:',x);
+    err.textContent='the request was not sent. check your connection and try again, or message jo directly.';
+  }
+  btn.disabled=false;btn.textContent='request loan';
+};
+
+// ── SEARCH ──
+function openSearch(){
+  $('searchBox').classList.add('open');$('searchInput').value='';$('searchResults').replaceChildren();
+  $('dim').classList.add('on');$('searchInput').focus();
+}
+function closeSearch(){$('searchBox').classList.remove('open');$('dim').classList.remove('on');}
+$('searchClose').onclick=closeSearch;
+$('searchOpen').onclick=()=>{closeCard();openSearch();};
+$('searchInput').addEventListener('input',e=>{
+  const q=e.target.value.trim().toLowerCase(),res=$('searchResults');
+  res.replaceChildren();
+  if(!q)return;
+  const hits=BOOKS.filter(b=>[b.title,b.author,b.tags,b.cat,b.sub].join(' ').toLowerCase().includes(q)).slice(0,12);
+  hits.forEach(b=>{
+    const d=document.createElement('button'),m=document.createElement('span');
+    d.className='sr';m.className='src';d.textContent=b.title;
+    m.textContent=(b.author!=='N/A'?b.author+', ':'')+b.cat;d.appendChild(m);
+    d.onclick=()=>{
+      closeSearch();
+      if(focusedCat&&focusedCat!==b.cat)returnToFull();
+      targetZoom=Math.max(targetZoom,1.4);
+      openBook(bookNodes.find(n=>n.book===b));
+    };
+    res.appendChild(d);
+  });
+  if(!hits.length){const d=document.createElement('div');d.className='sr';d.textContent='no books match. try a shorter word.';res.appendChild(d);}
+});
+
+// ── LEGEND ──
+$('legend').innerHTML=Object.entries(CAT_COLORS).map(([c,col])=>`<div class="li cat"><div class="ld" style="background:${col}"></div><div class="ll">${c.toLowerCase()}</div></div>`).join('')+'<div class="li"><div class="ld out"></div><div class="ll">out on loan</div></div>';
+
+window.addEventListener('load',()=>{if(window.emailjs)emailjs.init({publicKey:EMAILJS_PUBLIC});});
+</script>
+<script type="module">
+import {db} from './firebase.js';
+import {collection,getDocs,addDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
+window.loans={
+  async statuses(){
+    const snap=await getDocs(collection(db,'status'));
+    return new Map(snap.docs.map(d=>[d.id,{state:d.data().state,until:d.data().until.toDate()}]));
+  },
+  request:(bookId,name,insta)=>addDoc(collection(db,'requests'),{bookId,name,insta,status:'pending',createdAt:serverTimestamp()})
+};
+window.dispatchEvent(new Event('loans-ready'));
+</script>
+</body>
+</html>

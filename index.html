@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>jochive</title>
+<meta name="claude:search" content="A personal archive website. A front page shows a small network with jo in the centre, linked to work, books and tools. Work opens into drawings, models and concepts as large images on black; books opens a library as a network of dots.">
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="description" content="the work, books and tools of josiah prince gomez"/>
+<meta property="og:type" content="website"/>
+<meta property="og:url" content="https://de-jpg.github.io/jochive/"/>
+<meta property="og:title" content="jochive"/>
+<meta property="og:description" content="the work, books and tools of josiah prince gomez"/>
+<meta property="og:image" content="https://de-jpg.github.io/jochive/preview.png"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:image:alt" content="josiah prince gomez in red letters on black"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23dc3232'/%3E%3C/svg%3E"/>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;color:rgba(255,255,255,.82);font:14px/1.6 'Courier New',Courier,monospace}
+a{color:inherit;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid #fff;outline-offset:4px}
+[hidden]{display:none!important}
+
+/* front page: links sit on top of a drawn network */
+#hub{position:fixed;inset:0;overflow:hidden;opacity:1;transition:opacity .35s}
+#hub.leaving{opacity:0}
+#net{position:absolute;inset:0;width:100%;height:100%}
+.node{position:absolute;left:0;top:0;text-decoration:none;color:#fff;white-space:nowrap;text-align:center;opacity:0;transition:opacity .6s}
+.ready .node{opacity:1}
+.node span{display:block;padding:14px 12px}
+.node b{font-weight:inherit;background:#000;padding:1px 5px}
+.node:hover span{text-decoration:underline;text-underline-offset:5px}
+.world{font-size:19px;font-weight:bold}
+.child{font-size:15px}
+.soon{color:rgba(255,255,255,.62)}
+.thumb img{display:block;width:100%;height:auto;transition:transform .3s}
+.thumb:hover img{transform:scale(1.06)}
+
+/* work pages */
+header{display:flex;flex-wrap:wrap;gap:4px 34px;align-items:baseline;justify-content:space-between;padding:16px 30px 0}
+header a{display:inline-block;padding:12px 0;text-decoration:none;color:rgba(255,255,255,.66)}
+header a:hover{color:#fff}
+header a.home{color:#fff;font-size:17px}
+nav{display:flex;flex-wrap:wrap;gap:0 26px}
+nav a[aria-current]{color:#fff;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 20px;padding:64px 30px 110px}
+.grid a{display:block;text-decoration:none;color:rgba(255,255,255,.7)}
+.grid a:hover{color:#fff}
+.grid img,.sheet img{display:block;width:100%;height:auto;background:#0a0a0a}
+.grid span{display:block;padding-top:10px}
+.none{grid-column:1/-1;font-size:16px}
+.about{padding:72px 30px 44px;max-width:820px}
+h1{font-size:clamp(28px,4.4vw,46px);line-height:1.12;font-weight:normal;color:#fff;letter-spacing:-.02em;outline:none}
+.about p{font-size:16px;margin-top:16px;max-width:58ch}
+.sheet{display:grid;gap:20px;padding:0 30px 110px;justify-items:center}
+.sheet img{max-width:1400px}
+@media(max-width:640px){header{padding:8px 16px 0}nav{gap:0 20px}.grid{grid-template-columns:minmax(0,1fr);padding:34px 16px 80px;gap:26px}.about{padding:44px 16px 30px}.sheet{padding:0 0 80px;gap:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="hub" aria-label="jochive">
+  <canvas id="net" aria-hidden="true"></canvas>
+</main>
+<div id="work" hidden>
+  <header><a class="home" href="#">jochive</a><nav aria-label="work"><a href="#drawings">drawings</a><a href="#models">models</a><a href="#concepts">concepts</a></nav></header>
+  <main id="page"></main>
+</div>
+<script src="books.js"></script>
+<script src="work.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const KINDS=['drawings','models','concepts'];
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const picture=(w,lazy)=>{const i=el('img');i.width=w.w;i.height=w.h;i.alt=w.alt;if(lazy)i.loading='lazy';i.src='work/'+w.file;return i};
+
+// ── FRONT PAGE ──
+// Positions are in units from the centre, for a wide screen and a tall one.
+const hub=$('hub'),cv=$('net'),cx=cv.getContext('2d');
+const RED='#ff4455',YEL='#ffcc22';
+const N={
+  jo:{r:15,col:'#fff',wide:[0,0],tall:[0,20]},
+  work:{r:17,col:RED,label:'work',cls:'world',href:'#models',from:'jo',wide:[250,-40],tall:[0,-150]},
+  drawings:{r:7,col:RED,label:'drawings',cls:'child',href:'#drawings',from:'work',wide:[330,-215],tall:[-118,-222]},
+  models:{r:7,col:RED,label:'models',cls:'child',href:'#models',from:'work',wide:[352,16],tall:[10,-262]},
+  concepts:{r:7,col:RED,label:'concepts',cls:'child',href:'#concepts',from:'work',wide:[215,150],tall:[124,-190]},
+  books:{r:17,col:'#4488ff',label:'books',cls:'world',href:'books.html',from:'jo',wide:[-290,-20],tall:[-62,190]},
+  tools:{r:11,col:YEL,label:'tools, soon',cls:'child soon',from:'jo',wide:[-70,215],tall:[112,120]}
+};
+const thumbs=WORK.slice(0,3).map((w,i)=>({w,wide:[[510,-88],[510,84],[430,215]][i],tall:[[-98,-318],[98,-322],[0,-380]][i]}));
+let W,H,S,tall,mx=-999,my=-999;
+for(const[k,n]of Object.entries(N)){
+  if(!n.label)continue;
+  n.el=el(n.href?'a':'div','node '+n.cls);if(n.href)n.el.href=n.href;
+  const s=el('span');s.append(el('b',null,n.label));n.el.append(s);hub.append(n.el);
+}
+for(const t of thumbs){t.el=el('a','node thumb');t.el.href='#'+t.w.project;t.el.append(picture(t.w));t.el.setAttribute('aria-label',PROJECTS[t.w.project].name+', '+t.w.kind);hub.append(t.el)}
+// every book is a dot around "books", grouped by the library's own colours
+const cats=CATS.map(c=>BOOKS.filter(b=>b.cat===c));
+const dots=[];cats.forEach((list,c)=>list.forEach((b,i)=>{const start=cats.slice(0,c).reduce((n,l)=>n+l.length,0),a=(start+i)/BOOKS.length*Math.PI*2-Math.PI/2;dots.push({a,d:62+(i%5)*17,col:CAT_COLORS[b.cat],b})}));
+function size(){
+  const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;tall=W<H*1.05;
+  cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);
+  S=tall?Math.min(W/390,H/800):Math.min(W/1240,H/620);S=Math.min(S,1.35);
+  for(const n of Object.values(N)){const p=tall?n.tall:n.wide;n.x=W/2+p[0]*S-(tall?0:30*S);n.y=H/2+p[1]*S+(tall?26*S:0);if(n.el)n.el.style.transform=`translate(${n.x}px,${n.y+n.r*S-2}px) translateX(-50%)`}
+  const tw=(tall?118:208)*S;
+  for(const t of thumbs){const p=tall?t.tall:t.wide,h=tw*t.w.h/t.w.w;t.x=W/2+p[0]*S-(tall?0:30*S);t.y=H/2+p[1]*S+(tall?26*S:0);t.el.style.width=tw+'px';t.el.style.transform=`translate(${t.x-tw/2}px,${t.y-h/2}px)`}
+}
+// The intro: the name and the initials of every book appear, the initials fly to
+// their dots, and only the J and the O stay, to become the centre.
+const NAME='JOSIAH PRINCE GOMEZ';let T=calm?99:0,seen=false;
+try{seen=sessionStorage.jochive==='1';sessionStorage.jochive='1'}catch{}
+if(seen)T=99;
+const rnd=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const letters=dots.map((d,i)=>({d,ch:(d.b.title.match(/[A-Za-z0-9]/)||['J'])[0].toUpperCase(),u:(i%12+.15+rnd(i)*.7)/12,v:(Math.floor(i/12)+.15+rnd(i+500)*.7)/11,born:(i*0.37)%0.6}));
+const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+const mix=(a,b,t)=>a+(b-a)*t;
+const FLY=2.1,END=3.5;
+let last=0,spin=0,running=false;
+function line(a,b,col,al){cx.strokeStyle=col;cx.globalAlpha=al;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke();cx.globalAlpha=1}
+function ball(x,y,r,col,ring){cx.beginPath();cx.arc(x,y,r,0,7);if(ring){cx.fillStyle='#000';cx.fill();cx.strokeStyle=col;cx.lineWidth=1.6;cx.stroke()}else{cx.fillStyle=col;cx.fill()}}
+function frame(now){
+  if(hub.hidden){running=false;return}
+  const dt=Math.min(.05,(now-last)/1000||0);last=now;T+=dt;if(!calm)spin+=dt*.012;
+  const f=ease((T-FLY)/(END-FLY)),on=ease((T-END+.35)/.6);
+  cx.clearRect(0,0,W,H);cx.lineWidth=1.2;
+  const bk=N.books;
+  for(const d of dots){const r=d.d*(tall?.8:1)*S;d.x=bk.x+Math.cos(d.a+spin)*r;d.y=bk.y+Math.sin(d.a+spin)*r}
+  if(on>0){
+    cx.lineWidth=.6;for(const d of dots)line(bk,d,d.col,.2*on);
+    cx.lineWidth=1.3;
+    for(const n of Object.values(N))if(n.from)line(N[n.from],n,n.col,(n.href?.6:.35)*on);
+    for(const t of thumbs)line(N[t.w.kind],t,RED,.4*on);
+  }
+  if(f<1){
+    const fs=Math.max(11,13*S);cx.textAlign='center';cx.textBaseline='middle';
+    for(const l of letters){const a=ease((T-l.born)/.6)*(1-f)*.6;if(a>.01){cx.globalAlpha=a;cx.fillStyle='#fff';cx.font=`${fs}px 'Courier New',monospace`;
+      let y=l.v;if(Math.abs(y-.5)<.07)y=y<.5?y-.07:y+.07;
+      cx.fillText(l.ch,mix(18+l.u*(W-36),l.d.x,f),mix(18+y*(H-36),l.d.y,f))}}
+    const gap=Math.min((W-36)/18,46),big=Math.min(gap*1.05,40),cxm=W/2;
+    [...NAME].forEach((ch,i)=>{const keep=i<2,x=cxm+(i-9)*gap,a=ease((T-.3-i*.045)/.45)*(keep?1:1-ease((T-FLY)/.6));if(a<.01||ch===' ')return;
+      cx.globalAlpha=a;cx.fillStyle='#dc3232';cx.font=`bold ${keep?mix(big,19,f):big}px 'Courier New',monospace`;
+      cx.fillText(keep&&f>.6?ch.toLowerCase():ch,keep?mix(x,N.jo.x+(i-.5)*11.5,f):x,keep?mix(H/2,N.jo.y+34*S,f):H/2)});
+    cx.globalAlpha=1;
+  }else{cx.fillStyle='#000';cx.fillRect(N.jo.x-17,N.jo.y+34*S-12,34,24);cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#ff5a5a';cx.font="bold 19px 'Courier New',monospace";cx.fillText('jo',N.jo.x,N.jo.y+34*S)}
+  if(f>.3){cx.globalAlpha=(f-.3)/.7;for(const d of dots)ball(d.x,d.y,(tall?2.2:2.9)*Math.max(.8,S),d.col);cx.globalAlpha=1}
+  if(on>0){
+    cx.globalAlpha=on;for(const n of Object.values(N))ball(n.x,n.y,n.r*S*(n.el&&n.el.matches(':hover,:focus-visible')?1.2:1),n.col,!n.href&&n!==N.jo);
+    // the cursor reaches for whatever is close, as in the library
+    if(mx>0){cx.lineWidth=.6;const near=[...dots,...Object.values(N)].map(p=>({p,d:Math.hypot(p.x-mx,p.y-my)})).filter(o=>o.d<130).sort((a,b)=>a.d-b.d).slice(0,5);for(const o of near)line({x:mx,y:my},o.p,'#fff',on*.5*(1-o.d/130))}
+    cx.globalAlpha=1;
+  }
+  hub.classList.toggle('ready',T>END-.2);
+  requestAnimationFrame(frame);
+}
+function run(){if(!running){running=true;last=performance.now();requestAnimationFrame(frame)}}
+addEventListener('resize',size);size();
+hub.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){mx=e.clientX;my=e.clientY}});
+hub.addEventListener('pointerleave',()=>mx=-999);
+hub.addEventListener('pointerdown',()=>{if(T<FLY)T=FLY}); // tap to skip the intro
+
+// ── WORK ──
+function show(kind){
+  const list=WORK.filter(w=>w.kind===kind),g=el('div','grid');
+  const h=el('h1','',kind);h.style.cssText='position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden';g.append(h);
+  if(!list.length)g.append(el('p','none',`no ${kind} here yet.`));
+  list.forEach((w,i)=>{const a=el('a');a.href='#'+w.project;a.append(picture(w,i>3),el('span',null,PROJECTS[w.project].name));g.append(a)});
+  return g;
+}
+function project(id){
+  const p=PROJECTS[id],f=document.createDocumentFragment(),a=el('div','about'),s=el('div','sheet');
+  a.append(el('h1','',p.name),el('p',null,p.line));
+  KINDS.forEach(k=>WORK.filter(w=>w.project===id&&w.kind===k).forEach(w=>s.append(picture(w,s.children.length>0))));
+  f.append(a,s);return f;
+}
+let first=true;
+function route(){
+  const id=location.hash.slice(1),kind=KINDS.includes(id),proj=Object.hasOwn(PROJECTS,id),home=!kind&&!proj;
+  hub.hidden=!home;$('work').hidden=home;hub.classList.remove('leaving');
+  if(home){document.title='jochive';size();if(!first)T=99;run()}
+  else{
+    document.title=(proj?PROJECTS[id].name:kind)&&`${proj?PROJECTS[id].name:id}, jochive`;
+    $('page').replaceChildren(proj?project(id):show(id));
+    document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+    scrollTo(0,0);if(!first){const h=$('page').querySelector('h1');h.tabIndex=-1;h.focus({preventScroll:true})}
+  }
+  first=false;
+}
+addEventListener('hashchange',route);route();
+}
+</script>
+</body>
+</html>
