@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8"/>
 <title>jochive</title>
-<meta name="claude:search" content="A personal archive website. A front page shows a small network with jo in the centre, linked to work, books and tools. Work opens into drawings, models and concepts as large images on black; books opens a library as a network of dots.">
+<meta name="claude:search" content="A personal archive website. A front page shows a small network with jo in the centre, linked to drawings, models, concepts and books. The first three open as large images on black; books opens a library as a network of dots.">
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<meta name="description" content="the work, books and tools of josiah prince gomez"/>
+<meta name="description" content="the drawings, models, concepts and books of josiah prince gomez"/>
 <meta property="og:type" content="website"/>
 <meta property="og:url" content="https://de-jpg.github.io/jochive/"/>
 <meta property="og:title" content="jochive"/>
-<meta property="og:description" content="the work, books and tools of josiah prince gomez"/>
+<meta property="og:description" content="the drawings, models, concepts and books of josiah prince gomez"/>
 <meta property="og:image" content="https://de-jpg.github.io/jochive/preview.png"/>
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
@@ -28,16 +28,11 @@ a{color:inherit;-webkit-tap-highlight-color:transparent}
 #hub{position:fixed;inset:0;overflow:hidden;opacity:1;transition:opacity .35s}
 #hub.leaving{opacity:0}
 #net{position:absolute;inset:0;width:100%;height:100%}
-.node{position:absolute;left:0;top:0;text-decoration:none;color:#fff;white-space:nowrap;text-align:center;opacity:0;transition:opacity .6s}
+.node{position:absolute;left:0;top:0;text-decoration:none;color:#fff;white-space:nowrap;text-align:center;font-size:18px;opacity:0;transition:opacity .6s}
 .ready .node{opacity:1}
 .node span{display:block;padding:14px 12px}
 .node b{font-weight:inherit;background:#000;padding:1px 5px}
 .node:hover span{text-decoration:underline;text-underline-offset:5px}
-.world{font-size:19px;font-weight:bold}
-.child{font-size:15px}
-.soon{color:rgba(255,255,255,.62)}
-.thumb img{display:block;width:100%;height:auto;transition:transform .3s}
-.thumb:hover img{transform:scale(1.06)}
 
 /* work pages */
 header{display:flex;flex-wrap:wrap;gap:4px 34px;align-items:baseline;justify-content:space-between;padding:16px 30px 0}
@@ -68,7 +63,7 @@ figcaption{padding-top:10px;color:rgba(255,255,255,.7)}
   <canvas id="net" aria-hidden="true"></canvas>
 </main>
 <div id="work" hidden>
-  <header><a class="home" href="#">jochive</a><nav aria-label="work"><a href="#drawings">drawings</a><a href="#models">models</a><a href="#concepts">concepts</a></nav></header>
+  <header><a class="home" href="#">jochive</a><nav aria-label="jochive"><a href="#drawings">drawings</a><a href="#models">models</a><a href="#concepts">concepts</a><a href="books.html">books</a></nav></header>
   <main id="page"></main>
 </div>
 <script src="books.js"></script>
@@ -83,77 +78,60 @@ const picture=(w,lazy)=>{const i=el('img');i.width=w.w;i.height=w.h;i.alt=w.alt;
 // ── FRONT PAGE ──
 // Positions are in units from the centre, for a wide screen and a tall one.
 const hub=$('hub'),cv=$('net'),cx=cv.getContext('2d');
-const RED='#ff4455',YEL='#ffcc22';
 const N={
-  jo:{r:15,col:'#fff',wide:[0,0],tall:[0,20]},
-  work:{r:17,col:RED,label:'work',cls:'world',href:'#models',from:'jo',wide:[250,-40],tall:[0,-150]},
-  drawings:{r:7,col:RED,label:'drawings',cls:'child',href:'#drawings',from:'work',wide:[330,-215],tall:[-118,-222]},
-  models:{r:7,col:RED,label:'models',cls:'child',href:'#models',from:'work',wide:[352,16],tall:[10,-262]},
-  concepts:{r:7,col:RED,label:'concepts',cls:'child',href:'#concepts',from:'work',wide:[215,150],tall:[124,-190]},
-  books:{r:17,col:'#4488ff',label:'books',cls:'world',href:'books.html',from:'jo',wide:[-290,-20],tall:[-62,190]},
-  tools:{r:11,col:YEL,label:'tools, soon',cls:'child soon',from:'jo',wide:[-70,215],tall:[112,120]}
+  jo:{r:15,col:'#fff',wide:[0,0],tall:[0,0]},
+  drawings:{r:13,col:'#ff4455',href:'#drawings',wide:[-215,-150],tall:[-92,-196]},
+  models:{r:13,col:'#ffcc22',href:'#models',wide:[250,-112],tall:[104,-112]},
+  concepts:{r:13,col:'#44dd88',href:'#concepts',wide:[196,158],tall:[84,186]},
+  books:{r:13,col:'#4488ff',href:'books.html',wide:[-262,104],tall:[-104,116]}
 };
-const thumbs=WORK.slice(0,3).map((w,i)=>({w,wide:[[510,-88],[510,84],[430,215]][i],tall:[[-98,-318],[98,-322],[0,-380]][i]}));
+const spokes=Object.values(N).filter(n=>n.href);
 let W,H,S,tall,mx=-999,my=-999;
 for(const[k,n]of Object.entries(N)){
-  if(!n.label)continue;
-  n.el=el(n.href?'a':'div','node '+n.cls);if(n.href)n.el.href=n.href;
-  const s=el('span');s.append(el('b',null,n.label));n.el.append(s);hub.append(n.el);
+  if(!n.href)continue;
+  n.el=el('a','node');n.el.href=n.href;
+  const s=el('span');s.append(el('b',null,k));n.el.append(s);hub.append(n.el);
 }
-for(const t of thumbs){t.el=el('a','node thumb');t.el.href='#'+t.w.project;t.el.append(picture(t.w));t.el.setAttribute('aria-label',PROJECTS[t.w.project].name+', '+t.w.kind);hub.append(t.el)}
-// every book is a dot around "books", grouped by the library's own colours
-const cats=CATS.map(c=>BOOKS.filter(b=>b.cat===c));
-const dots=[];cats.forEach((list,c)=>list.forEach((b,i)=>{const start=cats.slice(0,c).reduce((n,l)=>n+l.length,0),a=(start+i)/BOOKS.length*Math.PI*2-Math.PI/2;dots.push({a,d:62+(i%5)*17,col:CAT_COLORS[b.cat],b})}));
 function size(){
   const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;tall=W<H*1.05;
   cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);
-  S=tall?Math.min(W/390,H/800):Math.min(W/1240,H/620);S=Math.min(S,1.35);
-  for(const n of Object.values(N)){const p=tall?n.tall:n.wide;n.x=W/2+p[0]*S-(tall?0:30*S);n.y=H/2+p[1]*S+(tall?26*S:0);if(n.el)n.el.style.transform=`translate(${n.x}px,${n.y+n.r*S-2}px) translateX(-50%)`}
-  const tw=(tall?118:208)*S;
-  for(const t of thumbs){const p=tall?t.tall:t.wide,h=tw*t.w.h/t.w.w;t.x=W/2+p[0]*S-(tall?0:30*S);t.y=H/2+p[1]*S+(tall?26*S:0);t.el.style.width=tw+'px';t.el.style.transform=`translate(${t.x-tw/2}px,${t.y-h/2}px)`}
+  S=Math.min(tall?Math.min(W/350,H/620):Math.min(W/760,H/520),1.3);
+  for(const n of Object.values(N)){const p=tall?n.tall:n.wide;n.x=W/2+p[0]*S;n.y=H/2+p[1]*S-16;if(n.el){const up=p[1]<0;n.el.style.transform=`translate(${n.x}px,${n.y+(up?-1:1)*(n.r*S-2)}px) translate(-50%,${up?-100:0}%)`}}
 }
-// The intro: the name and the initials of every book appear, the initials fly to
-// their dots, and only the J and the O stay, to become the centre.
+// The intro: the name and the initials of every book appear, the initials fly
+// into the books dot, and only the J and the O stay, to become the centre.
 const NAME='JOSIAH PRINCE GOMEZ';let T=calm?99:0,seen=false;
 try{seen=sessionStorage.jochive==='1';sessionStorage.jochive='1'}catch{}
 if(seen)T=99;
 const rnd=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
-const letters=dots.map((d,i)=>({d,ch:(d.b.title.match(/[A-Za-z0-9]/)||['J'])[0].toUpperCase(),u:(i%12+.15+rnd(i)*.7)/12,v:(Math.floor(i/12)+.15+rnd(i+500)*.7)/11,born:(i*0.37)%0.6}));
+const letters=BOOKS.map((b,i)=>({ch:(b.title.match(/[A-Za-z0-9]/)||['J'])[0].toUpperCase(),u:(i%12+.15+rnd(i)*.7)/12,v:(Math.floor(i/12)+.15+rnd(i+500)*.7)/11,born:(i*0.37)%0.6}));
 const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
 const mix=(a,b,t)=>a+(b-a)*t;
 const FLY=2.1,END=3.5;
-let last=0,spin=0,running=false;
+let last=0,running=false;
 function line(a,b,col,al){cx.strokeStyle=col;cx.globalAlpha=al;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke();cx.globalAlpha=1}
-function ball(x,y,r,col,ring){cx.beginPath();cx.arc(x,y,r,0,7);if(ring){cx.fillStyle='#000';cx.fill();cx.strokeStyle=col;cx.lineWidth=1.6;cx.stroke()}else{cx.fillStyle=col;cx.fill()}}
+function ball(x,y,r,col){cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle=col;cx.fill()}
 function frame(now){
   if(hub.hidden){running=false;return}
-  const dt=Math.min(.05,(now-last)/1000||0);last=now;T+=dt;if(!calm)spin+=dt*.012;
+  const dt=Math.min(.05,(now-last)/1000||0);last=now;T+=dt;
   const f=ease((T-FLY)/(END-FLY)),on=ease((T-END+.35)/.6);
   cx.clearRect(0,0,W,H);cx.lineWidth=1.2;
-  const bk=N.books;
-  for(const d of dots){const r=d.d*(tall?.8:1)*S;d.x=bk.x+Math.cos(d.a+spin)*r;d.y=bk.y+Math.sin(d.a+spin)*r}
-  if(on>0){
-    cx.lineWidth=.6;for(const d of dots)line(bk,d,d.col,.2*on);
-    cx.lineWidth=1.3;
-    for(const n of Object.values(N))if(n.from)line(N[n.from],n,n.col,(n.href?.6:.35)*on);
-    for(const t of thumbs)line(N[t.w.kind],t,RED,.4*on);
-  }
+  if(on>0)for(const n of spokes)line(N.jo,n,n.col,.6*on);
   if(f<1){
     const fs=Math.max(11,13*S);cx.textAlign='center';cx.textBaseline='middle';
     for(const l of letters){const a=ease((T-l.born)/.6)*(1-f)*.6;if(a>.01){cx.globalAlpha=a;cx.fillStyle='#fff';cx.font=`${fs}px 'Courier New',monospace`;
       let y=l.v;if(Math.abs(y-.5)<.07)y=y<.5?y-.07:y+.07;
-      cx.fillText(l.ch,mix(18+l.u*(W-36),l.d.x,f),mix(18+y*(H-36),l.d.y,f))}}
+      cx.fillText(l.ch,mix(18+l.u*(W-36),N.books.x,f),mix(18+y*(H-36),N.books.y,f))}}
     const gap=Math.min((W-36)/18,46),big=Math.min(gap*1.05,40),cxm=W/2;
     [...NAME].forEach((ch,i)=>{const keep=i<2,x=cxm+(i-9)*gap,a=ease((T-.3-i*.045)/.45)*(keep?1:1-ease((T-FLY)/.6));if(a<.01||ch===' ')return;
       cx.globalAlpha=a;cx.fillStyle='#dc3232';cx.font=`bold ${keep?mix(big,19,f):big}px 'Courier New',monospace`;
       cx.fillText(keep&&f>.6?ch.toLowerCase():ch,keep?mix(x,N.jo.x+(i-.5)*11.5,f):x,keep?mix(H/2,N.jo.y+34*S,f):H/2)});
     cx.globalAlpha=1;
   }else{cx.fillStyle='#000';cx.fillRect(N.jo.x-17,N.jo.y+34*S-12,34,24);cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#ff5a5a';cx.font="bold 19px 'Courier New',monospace";cx.fillText('jo',N.jo.x,N.jo.y+34*S)}
-  if(f>.3){cx.globalAlpha=(f-.3)/.7;for(const d of dots)ball(d.x,d.y,(tall?2.2:2.9)*Math.max(.8,S),d.col);cx.globalAlpha=1}
   if(on>0){
-    cx.globalAlpha=on;for(const n of Object.values(N))ball(n.x,n.y,n.r*S*(n.el&&n.el.matches(':hover,:focus-visible')?1.2:1),n.col,!n.href&&n!==N.jo);
+    cx.globalAlpha=on;for(const n of Object.values(N))ball(n.x,n.y,n.r*S*(n.el&&n.el.matches(':hover,:focus-visible')?1.2:1),n.col);
     // the cursor reaches for whatever is close, as in the library
-    if(mx>0){cx.lineWidth=.6;const near=[...dots,...Object.values(N)].map(p=>({p,d:Math.hypot(p.x-mx,p.y-my)})).filter(o=>o.d<130).sort((a,b)=>a.d-b.d).slice(0,5);for(const o of near)line({x:mx,y:my},o.p,'#fff',on*.5*(1-o.d/130))}
+    if(mx>0){cx.lineWidth=.6;const near=Object.values(N).map(p=>({p,d:Math.hypot(p.x-mx,p.y-my)})).filter(o=>o.d<170).sort((a,b)=>a.d-b.d).slice(0,5);for(const o of near)line({x:mx,y:my},o.p,'#fff',on*.5*(1-o.d/170))}
     cx.globalAlpha=1;
   }
   hub.classList.toggle('ready',T>END-.2);
