@@ -42,14 +42,24 @@ a{color:inherit;-webkit-tap-highlight-color:transparent}
 /* work pages */
 #work{transition:opacity .55s ease .12s}
 #work.off{opacity:0;transition:opacity .3s ease}
+.rise{opacity:0;transform:translateY(min(34vh,300px));transition:transform 1.05s cubic-bezier(.16,.8,.24,1),opacity .75s ease}
+.rise.in{opacity:1;transform:none}
+#page{transition:transform .32s ease-in}
+#work.sink #page{transform:translateY(70px)}
 .pic{transition:opacity .6s ease}
 .pic.wait{opacity:0}
 @media(prefers-reduced-motion:no-preference){
   @view-transition{navigation:auto}
   ::view-transition-group(*){animation-duration:.6s;animation-timing-function:cubic-bezier(.6,0,.15,1)}
+  /* from one work page to another, the old images scroll away upwards */
+  ::view-transition-group(page){animation:none}
+  ::view-transition-old(page){animation:up .4s cubic-bezier(.45,0,.8,.5) both}
+  ::view-transition-group(bar){z-index:5;animation:none}
+  ::view-transition-new(page){animation:none}
+  @keyframes up{to{opacity:0;transform:translateY(-26vh)}}
   ::view-transition-old(root),::view-transition-new(root){animation-duration:.4s}
 }
-header{display:flex;flex-wrap:wrap;gap:4px 34px;align-items:baseline;justify-content:space-between;padding:16px 30px 0}
+header{background:#000;display:flex;flex-wrap:wrap;gap:4px 34px;align-items:baseline;justify-content:space-between;padding:16px 30px 0}
 header a{display:inline-block;padding:12px 0;text-decoration:none;color:rgba(255,255,255,.66)}
 header a:hover{color:#fff}
 header a.home{color:#fff;font-size:17px}
@@ -286,8 +296,22 @@ function show(kind){
   const list=WORK.filter(w=>w.kind===kind),g=el('div','grid');
   const h=el('h1','',kind);h.style.cssText='position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden';g.append(h);
   if(!list.length)g.append(el('p','none',`no ${kind} here yet.`));
-  list.forEach((w,i)=>{const a=el('a');a.href='#'+w.project;a.append(picture(w,i>3),el('span',null,PROJECTS[w.project].name+(w.stage?', '+w.stage:'')));g.append(a)});
+  list.forEach((w,i)=>{const a=el('a');a.href='#'+w.project;const r=el('div');r.append(picture(w,i>3),el('span',null,PROJECTS[w.project].name+(w.stage?', '+w.stage:'')));a.append(r);g.append(a)});
+  if(!calm)rising(g);
   return g;
+}
+// Work pages: each image comes up from below as it is reached, left before right
+let watch=null,hold=0; // hold: seconds to wait for the page before to clear
+function rising(g){
+  watch?.disconnect();setTimeout(()=>hold=0,500);
+  watch=new IntersectionObserver(found=>{
+    found.filter(f=>f.isIntersecting).forEach((f,i)=>{
+      watch.unobserve(f.target);const r=f.target.firstElementChild||f.target,im=r.querySelector?.('img');
+      const go=()=>{r.style.transitionDelay=hold+i*.14+'s';r.classList.add('in')};
+      if(im&&!im.complete){im.addEventListener('load',go,{once:true});im.addEventListener('error',go,{once:true})}else requestAnimationFrame(go);
+    });
+  },{rootMargin:'0px 0px -6% 0px'});
+  g.querySelectorAll('a').forEach(a=>{a.firstElementChild.classList.add('rise');watch.observe(a)});
 }
 function project(id){
   const p=PROJECTS[id],f=document.createDocumentFragment(),a=el('div','about'),s=el('div','sheet');
@@ -318,22 +342,23 @@ function route(){
     if(from)arrive(N[was],from);
     else if(!was&&travel==='home'&&!calm)arrive(N.books,middle());
     else{settle();if(move){hub.classList.add('leaving');hub.offsetWidth}hub.classList.remove('leaving');cam={z:move?1.3:1,to:1,n:N.jo}}
-    if(move){work.classList.add('off');later=setTimeout(()=>{work.hidden=true},320)}else work.hidden=true;
+    if(move){work.classList.add('off','sink');later=setTimeout(()=>{work.hidden=true},320)}else work.hidden=true;
     run();
   }else if(was==='home'&&move){
     // out of the network: both pages overlap while the dot travels
     const n=chosen||N[id],from=n?spot(n):null;settle();
-    work.classList.add('off');work.hidden=false;fill(id,kind);work.offsetWidth;work.classList.remove('off');
+    work.classList.remove('sink');work.classList.add('off');work.hidden=false;hold=.3;fill(id,kind);work.offsetWidth;work.classList.remove('off');
     cam={z:1,to:1.3,n:N.jo};hub.classList.add('leaving');later=setTimeout(()=>{hub.hidden=true},420);
     if(n&&kind){n.gone=true;const a=link(id);a.classList.add('wait');fly(n,from,()=>marker(id),760,settle)}
   }else{
-    settle();hub.hidden=true;work.hidden=false;work.classList.remove('off');
+    settle();hub.hidden=true;work.hidden=false;work.classList.remove('off','sink');
     const old=hero;hero=null;
     if(move&&document.startViewTransition){
       const src=old&&!kind&&WORK.find(w=>w.project===id&&KINDS.every(k=>k===w.kind||KINDS.indexOf(k)>KINDS.indexOf(w.kind)||!WORK.some(o=>o.project===id&&o.kind===k)));
       const same=src&&old.src.endsWith('/'+src.file);if(same)old.style.viewTransitionName='hero';
+      const across=kind&&KINDS.includes(was);const bar=work.querySelector('header');if(across){$('page').style.viewTransitionName='page';bar.style.viewTransitionName='bar'}hold=across?.26:.1;
       const t=document.startViewTransition(()=>{fill(id,kind);if(same){const i=$('page').querySelector('.sheet img');i.classList.remove('wait');i.style.viewTransitionName='hero'}});
-      t.finished.then(()=>document.querySelectorAll('.sheet img').forEach(i=>i.style.viewTransitionName=''));
+      t.finished.then(()=>{if(across)$('page').style.viewTransitionName=bar.style.viewTransitionName='';document.querySelectorAll('.sheet img').forEach(i=>i.style.viewTransitionName='')});
     }else fill(id,kind);
   }
   chosen=null;view=home?'home':id;
