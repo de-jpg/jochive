@@ -255,11 +255,12 @@ function simulate(){
 // ── DRIFTING AND DRAGGING ──
 // Grab any dot and the library behaves like a hanging mobile: lines stretch, categories turn
 // around the middle, and books trail behind their category and make way for the held dot.
-// Left alone it drifts a little, and when the view is panned the dots trail behind it.
+// Left alone, every book glides slowly in a straight line until it meets another; then both
+// carry on in new directions, never far from their place. When the view is panned the dots trail behind it.
 let held=null,swinging=false,turned=0,spin=0,air=0;
 catNodes.forEach((c,i)=>{c.hx=c.x;c.hy=c.y;c.mass=[1,1.3,.8,1.15,.9,1.25][i%6];c.mid={x:0,y:0,vx:0,vy:0};c.ph=i*2.4+1;c.lag=.16;});
 centerNode.hx=centerNode.hy=0;centerNode.mass=1.6;centerNode.ph=0;centerNode.lag=.1;
-bookNodes.forEach((n,i)=>{n.ph=i*2.4;n.lag=.2+(i*5%9)*.04;});
+bookNodes.forEach((n,i)=>{n.ph=i*2.4;n.lag=.2+(i*5%9)*.04;const a=i*2.4;n.wx=n.wy=0;n.ux=Math.cos(a);n.uy=Math.sin(a);});
 const hubs=[centerNode,...catNodes];
 function wake(){
   if(swinging)return;
@@ -288,33 +289,34 @@ function panned(dx,dy){ // the view moved: every dot stays behind a little, some
     n.x-=dx*k*l;n.y-=dy*k*l;
   });
 }
-// Dots are solid. Two that meet bounce off each other, the lighter one further.
+// Dots are solid. Two that meet turn each other away and keep going; nothing springs back.
+const ROAM=20;
+function steer(n,x,y,push){ // from here on, travel along (x,y), starting from where the dot is now
+  if(!n.isBook||n===held)return;
+  const l=Math.hypot(x,y)||1;n.ux=x/l;n.uy=y/l;
+  let wx=n.x-n.bx+n.ux*push,wy=n.y-n.by+n.uy*push;const far=Math.hypot(wx,wy);if(far>70){wx*=70/far;wy*=70/far;}
+  n.wx=wx;n.wy=wy;
+}
 const solid=n=>.8+(n.isBook?4*Math.max(.8,Math.min(zoom*1.1,2)):n.isCat?10*Math.max(.75,Math.min(zoom,1.5)):12*Math.max(.8,Math.min(zoom,1.5)))/zoom, // as big as drawn
   weight=n=>n===held?0:n.isBook?1:.22/n.mass;
-let crowd=null,crowdOf=null,nextMeet=0;
-function meet(t){ // left alone, now and then a book wanders into its neighbour
-  if(!nextMeet)nextMeet=t+4;
-  if(t<nextMeet||held||!crowd)return;
-  nextMeet=t+.5+Math.random()*1.1;
-  const books=crowd.filter(n=>n.isBook),a=books[Math.floor(Math.random()*books.length)];let b=null,near=48;
-  books.forEach(n=>{const d=Math.hypot(n.x-a.x,n.y-a.y);if(n!==a&&d<near){near=d;b=n;}});
-  if(!b||a===hoveredBook)return;
-  const v=60+(near-2*solid(a))*7.5;a.vx+=(b.x-a.x)/near*v;a.vy+=(b.y-a.y)/near*v;
-}
+let crowd=null,crowdOf=null;
 function collide(dt){
   if(crowdOf!==focusedCat||!crowd){crowdOf=focusedCat;crowd=focusedCat?[catHome[focusedCat],...bookNodes.filter(n=>n.book.cat===focusedCat)]:[...hubs,...bookNodes];}
-  const list=crowd,q=Math.exp(-5*dt),book=solid(bookNodes[0]);
+  const list=crowd,book=solid(bookNodes[0]);
   for(let i=0;i<list.length;i++){
-    const a=list[i],ra=a.isBook?book:solid(a);a.hit=(a.hit||0)*q;
+    const a=list[i],ra=a.isBook?book:solid(a);
     for(let j=i+1;j<list.length;j++){
       const b=list[j],r=ra+(b.isBook?book:solid(b)),dx=b.x-a.x;if(dx>r||dx<-r)continue;
       const dy=b.y-a.y;if(dy>r||dy<-r)continue;
       const d=Math.hypot(dx,dy)||1,gap=r-d;if(gap<=0)continue;
       const x=dx/d,y=dy/d,wa=weight(a),wb=weight(b),w=wa+wb,v=(b.vx-a.vx)*x+(b.vy-a.vy)*y,g=gap*.6/w;
       a.x-=x*g*wa;a.y-=y*g*wa;b.x+=x*g*wb;b.y+=y*g*wb;
-      if(v<0){
-        const p=-(v<-14?1.9:1)*v/w;a.vx-=x*p*wa;a.vy-=y*p*wa;b.vx+=x*p*wb;b.vy+=y*p*wb;
-        if(v<-14){const h=Math.min(1,.25-v/420);a.hit=Math.max(a.hit||0,h);b.hit=Math.max(b.hit||0,h);}
+      if(v<0){const p=-1.25*v/w;a.vx-=x*p*wa;a.vy-=y*p*wa;b.vx+=x*p*wb;b.vy+=y*p*wb;}
+      // new headings: what was heading into the other is turned around
+      const ia=a.isBook?a.ux*x+a.uy*y:0,ib=b.isBook?b.ux*x+b.uy*y:0,push=Math.min(40,Math.max(0,-v)*.12);
+      if(v<-30||ia-ib>0){
+        if(a.isBook)steer(a,a.ux-x*(Math.max(0,ia)+.5+push*.1),a.uy-y*(Math.max(0,ia)+.5+push*.1),push);
+        if(b.isBook)steer(b,b.ux+x*(Math.max(0,-ib)+.5+push*.1),b.uy+y*(Math.max(0,-ib)+.5+push*.1),push);
       }
     }
   }
@@ -337,7 +339,7 @@ function swing(dt){
   if(!held)aim=Math.sin(t*.21)*.03*up;
   const fx=(n,w)=>(Math.sin(t*.55+n.ph)+Math.sin(t*.23+n.ph*2)*.6)*w*up,fy=(n,w)=>(Math.cos(t*.43+n.ph*1.7)+Math.cos(t*.31+n.ph)*.5)*w*up;
   spin+=((aim-turned)*22-spin*4.2)*dt;turned+=spin*dt;
-  const co=Math.cos(turned),si=Math.sin(turned),f=Math.exp(-2*dt),fb=Math.exp(-3.2*dt);
+  const co=Math.cos(turned),si=Math.sin(turned),f=Math.exp(-2.9*dt),fb=Math.exp(-7.5*dt);
   hubs.forEach(n=>{
     const k=held?(n===mid?5:11):13,tx=n===mid?0:mid.x*.6+n.hx*co-n.hy*si,ty=n===mid?0:mid.y*.6+n.hx*si+n.hy*co;
     n.fx=(tx+fx(n,n===mid?3:5)-n.x)*k;n.fy=(ty+fy(n,n===mid?3:5)-n.y)*k;
@@ -367,7 +369,18 @@ function swing(dt){
   hubs.forEach(n=>move(n,n.mass,f));
   bookNodes.forEach(n=>{
     const c=catHome[n.book.cat];
-    n.fx=(c.x+n.ox*co-n.oy*si+fx(n,5)-n.x)*n.k;n.fy=(c.y+n.ox*si+n.oy*co+fy(n,5)-n.y)*n.k;
+    // glide on; near the end of its range it curves back towards its place
+    const off=Math.hypot(n.wx,n.wy);
+    let pace=9;
+    if(off>ROAM){ // turn left or right, whichever is shorter, until it faces its place again
+      const ix=-n.wx/off,iy=-n.wy/off,side=n.ux*iy-n.uy*ix,face=n.ux*ix+n.uy*iy;
+      if(face<.96){const r=(side<0?-1:1)*Math.min(1,(off-ROAM)/10+.2)*1.8*dt,cr=Math.cos(r),sr=Math.sin(r),u=n.ux;n.ux=u*cr-n.uy*sr;n.uy=u*sr+n.uy*cr;}
+      if(face>0)pace+=(off-ROAM)*.6*face;
+    }
+    n.wx+=n.ux*pace*up*dt;n.wy+=n.uy*pace*up*dt;
+    if(off>75){n.wx*=75/off;n.wy*=75/off;}
+    n.bx=c.x+n.ox*co-n.oy*si;n.by=c.y+n.ox*si+n.oy*co;
+    n.fx=(n.bx+n.wx-n.x)*n.k;n.fy=(n.by+n.wy-n.y)*n.k;
     move(n,1,fb);
   });
   collide(dt);
@@ -508,7 +521,7 @@ function drawGraph(){
     const col=CAT_COLORS[bn.book.cat];
     const isHov=hoveredBook===bn,isSel=selectedBook===bn;
     const isConn=!isHov&&connected.has(bn);
-    let r=(isSel?7:isHov?6.5:isConn?5:4)*Math.max(0.8,Math.min(zoom*1.1,2))*(1+.55*(bn.hit||0));
+    let r=(isSel?7:isHov?6.5:isConn?5:4)*Math.max(0.8,Math.min(zoom*1.1,2));
     const al=isHov||isSel?1:isConn?0.9:(hoveredBook?0.3:0.9);
     if(isHov||isSel||isConn){
       glow(col,s.x,s.y,r*5,isHov||isSel?0.45:0.2);
@@ -545,7 +558,7 @@ function drawGraph(){
     const s=w2s(cn.x,cn.y);
     const col=CAT_COLORS[cn.cat];
     const isHov=hoveredCat===cn.id,isFoc=focusedCat===cn.cat;
-    const r=(isFoc?14:isHov?13:10)*Math.max(0.75,Math.min(zoom,1.5))*(1+.25*(cn.hit||0));
+    const r=(isFoc?14:isHov?13:10)*Math.max(0.75,Math.min(zoom,1.5));
     glow(col,s.x,s.y,r*5,isHov||isFoc?0.45:0.25);
     gx.fillStyle=col;gx.beginPath();gx.arc(s.x,s.y,r,0,Math.PI*2);gx.fill();
     // Label
@@ -558,7 +571,7 @@ function drawGraph(){
   // ── CENTER NODE ──
   if(!focusedCat){
     const sc=w2s(centerNode.x,centerNode.y);
-    const r=12*Math.max(0.8,Math.min(zoom,1.5))*(1+.25*(centerNode.hit||0));
+    const r=12*Math.max(0.8,Math.min(zoom,1.5));
     glow('#ffffff',sc.x,sc.y,r*4,0.3);
     gx.fillStyle='rgba(255,255,255,0.85)';
     gx.beginPath();gx.arc(sc.x,sc.y,r,0,Math.PI*2);gx.fill();
@@ -636,7 +649,7 @@ function loop(){
     was=[camX,camY,zoom];
     // slow drifting needs fewer pictures: at most 60 a second, and 30 on a slow device
     if(!still||gone>=(pace>21?30:12)){
-      swung=now;speed=0;meet(now/1000);for(let i=0;i<3;i++)speed=swing(Math.min(.04,gone/1000)/3);stale=true;
+      swung=now;speed=0;for(let i=0;i<3;i++)speed=swing(Math.min(.04,gone/1000)/3);stale=true;
     }
   }else swung=performance.now();
   const view=[camX,camY,zoom,spread,hoveredBook&&hoveredBook.id,hoveredCat,selectedBook&&selectedBook.id,focusedCat].join();
