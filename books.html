@@ -219,6 +219,7 @@ buildLayout();
 function allNodes(){return[centerNode,...catNodes,...bookNodes];}
 
 // ── PHYSICS ──
+const catHome=Object.fromEntries(catNodes.map(c=>[c.cat,c]));
 const DAMP=0.72,BOOK_REPEL=900,BOOK_ATTRACT=0.028,CAT_BOOK_IDEAL=100,CENTER_CAT_IDEAL=CAT_R;
 
 function simulate(){
@@ -248,6 +249,80 @@ function simulate(){
   // Integrate books only
   let fastest=0;
   bookNodes.forEach(n=>{n.vx*=DAMP;n.vy*=DAMP;n.x+=n.vx;n.y+=n.vy;fastest=Math.max(fastest,Math.abs(n.vx),Math.abs(n.vy));});
+  return fastest;
+}
+
+// ── DRAGGING ──
+// Grab any dot and the library behaves like a hanging mobile: lines stretch, categories turn
+// around the middle, and books trail behind their category and make way for the held dot.
+// It only runs from the moment a dot is grabbed until everything is still again.
+let held=null,swinging=false,turned=0,spin=0;
+catNodes.forEach((c,i)=>{c.hx=c.x;c.hy=c.y;c.mass=[1,1.3,.8,1.15,.9,1.25][i%6];c.mid={x:0,y:0,vx:0,vy:0};});
+centerNode.hx=centerNode.hy=0;centerNode.mass=1.6;
+const hubs=[centerNode,...catNodes];
+function wake(){
+  if(swinging)return;
+  swinging=true;settled=true;turned=spin=0;
+  hubs.forEach(n=>{n.vx=n.vy=0;});
+  catNodes.forEach(c=>{c.mid={x:(c.x+centerNode.x)/2,y:(c.y+centerNode.y)/2,vx:0,vy:0};});
+  bookNodes.forEach((n,i)=>{const c=catHome[n.book.cat];n.ox=n.x-c.x;n.oy=n.y-c.y;n.k=16+(i*7%11)*2.4;n.vx=n.vy=0;});
+}
+function rest(){ // everything back in its place at once
+  if(!swinging)return;
+  swinging=false;held=null;stale=true;
+  hubs.forEach(n=>{n.x=n.hx;n.y=n.hy;});
+  bookNodes.forEach(n=>{const c=catHome[n.book.cat];n.x=c.x+n.ox;n.y=c.y+n.oy;n.vx=n.vy=0;});
+}
+function swing(dt){
+  const mid=centerNode,lead=held&&held.isBook?catHome[held.book.cat]:held;
+  let aim=0;
+  if(lead&&lead!==mid){
+    const x=lead.x-mid.x,y=lead.y-mid.y,a=lead.hx,b=lead.hy,far=Math.min(1,Math.hypot(x,y)/90);
+    aim=Math.atan2(a*y-b*x,a*x+b*y);if(Math.abs(aim)>2.4&&aim*turned<0)aim=-aim;
+    aim=Math.max(-1.3,Math.min(1.3,aim*.7))*far;
+  }
+  spin+=((aim-turned)*22-spin*4.2)*dt;turned+=spin*dt;
+  const co=Math.cos(turned),si=Math.sin(turned),f=Math.exp(-2*dt),fb=Math.exp(-3.2*dt);
+  hubs.forEach(n=>{
+    const k=held?(n===mid?5:11):13,tx=n===mid?0:mid.x*.6+n.hx*co-n.hy*si,ty=n===mid?0:mid.y*.6+n.hx*si+n.hy*co;
+    n.fx=(tx-n.x)*k;n.fy=(ty-n.y)*k;
+  });
+  catNodes.forEach((n,i)=>{ // elastic lines to the middle, and room between categories
+    const dx=n.x-mid.x,dy=n.y-mid.y,d=Math.hypot(dx,dy)||1,p=(d-CAT_R)*(d>CAT_R?30:6);
+    n.fx-=dx/d*p;n.fy-=dy/d*p;mid.fx+=dx/d*p;mid.fy+=dy/d*p;
+    for(let j=i+1;j<catNodes.length;j++){
+      const b=catNodes[j],x=b.x-n.x,y=b.y-n.y,q=Math.hypot(x,y)||1;
+      if(q<150){const p=(1-q/150)**2*5000;n.fx-=x/q*p;n.fy-=y/q*p;b.fx+=x/q*p;b.fy+=y/q*p;}
+    }
+  });
+  if(held&&held.isBook){ // a held book tugs its category along
+    const c=lead,dx=held.x-c.x,dy=held.y-c.y,d=Math.hypot(dx,dy)||1,len=Math.hypot(held.ox,held.oy);
+    if(d>len){c.fx+=dx/d*(d-len)*34;c.fy+=dy/d*(d-len)*34;}
+  }
+  let fastest=Math.abs(spin)*200;
+  const push=held?(held.isBook?52:74):0;
+  const move=(n,m,f)=>{
+    if(n===held)return;
+    if(held){
+      const x=n.x-held.x,y=n.y-held.y,d=Math.hypot(x,y)||1,near=Math.max(0,1-d/260);
+      n.fx+=held.vx*near*near*6;n.fy+=held.vy*near*near*6;
+      if(n.isBook&&d<push&&!(held.isCat&&n.book.cat===held.cat)){const p=(1-d/push)*2600;n.fx+=x/d*p;n.fy+=y/d*p;}
+    }
+    n.vx=(n.vx+n.fx/m*dt)*f;n.vy=(n.vy+n.fy/m*dt)*f;n.x+=n.vx*dt;n.y+=n.vy*dt;
+    fastest=Math.max(fastest,Math.abs(n.vx),Math.abs(n.vy),(Math.abs(n.fx)+Math.abs(n.fy))*.1);
+  };
+  hubs.forEach(n=>move(n,n.mass,f));
+  bookNodes.forEach(n=>{
+    const c=catHome[n.book.cat];
+    n.fx=(c.x+n.ox*co-n.oy*si-n.x)*n.k;n.fy=(c.y+n.ox*si+n.oy*co-n.y)*n.k;
+    move(n,1,fb);
+  });
+  catNodes.forEach(c=>{ // the middle of each line lags behind, so it bends
+    const m=c.mid,q=Math.exp(-2.4*dt);
+    m.vx=(m.vx+((c.x+mid.x)/2-m.x)*230*dt)*q;m.vy=(m.vy+((c.y+mid.y)/2-m.y)*230*dt)*q;m.x+=m.vx*dt;m.y+=m.vy*dt;
+    fastest=Math.max(fastest,Math.abs(m.vx),Math.abs(m.vy));
+  });
+  if(held){const q=Math.exp(-9*dt);held.vx*=q;held.vy*=q;}
   return fastest;
 }
 
@@ -319,7 +394,7 @@ function glow(col,x,y,r,al){
 }
 // A dark edge around letters keeps them readable over lines, without a black box
 function halo(t,x,y){gx.strokeStyle='rgba(0,0,0,0.85)';gx.lineWidth=5;gx.lineJoin='round';gx.strokeText(t,x,y);}
-const catOf=Object.fromEntries(catNodes.map(c=>[c.cat,c]));
+const catOf=catHome;
 
 function drawGraph(){
   const near=focusedCat?1:Math.max(0,Math.min(1,(zoom-1.35)/0.45));
@@ -341,7 +416,9 @@ function drawGraph(){
       const g=gx.createLinearGradient(sc.x,sc.y,sn.x,sn.y);
       g.addColorStop(0,hexA(col,0.35));g.addColorStop(1,hexA(col,0.08));
       gx.strokeStyle=g;gx.lineWidth=1.2;
-      gx.beginPath();gx.moveTo(sc.x,sc.y);gx.lineTo(sn.x,sn.y);gx.stroke();
+      gx.beginPath();gx.moveTo(sc.x,sc.y);
+      if(swinging){const m=w2s(cn.mid.x,cn.mid.y);gx.quadraticCurveTo(m.x*2-(sc.x+sn.x)/2,m.y*2-(sc.y+sn.y)/2,sn.x,sn.y);}else gx.lineTo(sn.x,sn.y);
+      gx.stroke();
     });
   }
 
@@ -451,8 +528,8 @@ function drawCursor(){
   if(!mouseOn){if(cursorDrawn){ux.clearRect(0,0,W,H);cursorDrawn=false;hoveredBook=null;hoveredCat=null;}return;}
   cursorDrawn=true;ux.clearRect(0,0,W,H);
   const panelOpen=document.getElementById('dim').classList.contains('on');
-  if(panelOpen){hoveredBook=null;hoveredCat=null;}
-  if(!panelOpen){
+  if(panelOpen||held){hoveredBook=null;hoveredCat=null;} // no dimming while a dot is dragged, so the movement shows
+  if(!panelOpen&&!held){
     // Lines to nearest 5 dots
     const REACH=140,COUNT=5;
     const all=focusedCat?bookNodes.filter(bn=>bn.book.cat===focusedCat):bookNodes;
@@ -483,7 +560,7 @@ function drawCursor(){
 // ── LOOP ──
 let last=performance.now();
 const opening={trip:0,busy:false}; // the library unfolding from one dot
-let stale=true,seen='',lastCover=0; // stale: something changed that the camera does not show
+let stale=true,seen='',lastCover=0,swung=0; // stale: something changed that the camera does not show
 window.addEventListener('resize',()=>{stale=true;});
 function loop(){
   if(calm){camX=targetCamX;camY=targetCamY;zoom=targetZoom;}
@@ -496,6 +573,11 @@ function loop(){
     zoom=near(zoom+(targetZoom-zoom)*scale,targetZoom,.0004);
   }
   if(!settled&&!opening.busy&&(simulate()<.05||++steps>200))settled=true; // the last tiny jitter never dies out by itself
+  if(swinging){
+    const now=performance.now(),dt=Math.min(.04,(now-swung)/1000);swung=now;
+    let v=0;for(let i=0;i<3;i++)v=swing(dt/3);
+    stale=true;if(!held&&v<.9)swinging=false;
+  }else swung=performance.now();
   const view=[camX,camY,zoom,spread,hoveredBook&&hoveredBook.id,hoveredCat,selectedBook&&selectedBook.id,focusedCat].join();
   // covers may still be loading or fading in
   const fading=coverAmount>0&&(loading>0||coverAmount<.99||bookNodes.some(n=>n.book.img&&n.book.img.at>performance.now()-350));
@@ -541,7 +623,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted){plainCut.remove();if(!cal
 
 // ── INTERACTION ──
 const pointers=new Map();
-let moved=0,pinched=false;
+let moved=0,pinched=false,grip=null;
 function zoomAt(x,y,z){ // keep the point under (x,y) still while zooming
   z=Math.max(0.3,Math.min(8,z));
   const wx=(x-W/2)/targetZoom-targetCamX,wy=(y-H/2)/targetZoom-targetCamY;
@@ -567,14 +649,23 @@ gc.addEventListener('pointerdown',e=>{
   gc.setPointerCapture(e.pointerId);
   if(!pointers.size){moved=0;pinched=false;}
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pointers.size>1)pinched=true;
+  if(pointers.size>1){pinched=true;grip=held=null;}
+  else if(!calm&&!opening.busy){
+    const n=pick(e.clientX,e.clientY,e.pointerType==='mouse'?14:16);
+    // with covers showing, a finger on a book moves the page, as there is little space between them
+    if(n&&!(n.isBook&&coverAmount&&e.pointerType!=='mouse')){const s=w2s(n.x,n.y);grip={n,dx:s.x-e.clientX,dy:s.y-e.clientY,at:performance.now()};}
+  }
 });
 gc.addEventListener('pointermove',e=>{
   const p=pointers.get(e.pointerId);if(!p)return;
   const dx=e.clientX-p.x,dy=e.clientY-p.y;
   if(pointers.size===1){
     moved+=Math.hypot(dx,dy);
-    if(moved>6){targetCamX+=dx/zoom;targetCamY+=dy/zoom;}
+    if(moved>6&&grip){
+      if(!held){wake();held=grip.n;held.vx=held.vy=0;}
+      const w=s2w(e.clientX+grip.dx,e.clientY+grip.dy),now=performance.now(),dt=Math.max(8,now-grip.at)/1000;
+      held.vx=(w.x-held.x)/dt*.5;held.vy=(w.y-held.y)/dt*.5;held.x=w.x;held.y=w.y;grip.at=now;
+    }else if(moved>6){targetCamX+=dx/zoom;targetCamY+=dy/zoom;}
     p.x=e.clientX;p.y=e.clientY;
   }else if(pointers.size===2){
     const o=[...pointers].find(([id])=>id!==e.pointerId)[1];
@@ -587,6 +678,11 @@ gc.addEventListener('pointermove',e=>{
   }
 });
 function lift(e){
+  if(held){ // let go: it keeps some of its speed
+    const v=Math.hypot(held.vx,held.vy);if(performance.now()-grip.at>90)held.vx=held.vy=0;else if(v>1400){held.vx*=1400/v;held.vy*=1400/v;}
+    held=null;
+  }
+  grip=null;
   if(!pointers.delete(e.pointerId)||e.type==='pointercancel')return;
   if(pointers.size||pinched||moved>6)return;
   const n=pick(e.clientX,e.clientY,e.pointerType==='mouse'?14:24);
@@ -611,7 +707,7 @@ window.addEventListener('keydown',e=>{
 
 // ── FOCUS CAT ──
 function focusCat(cat){
-  focusedCat=cat;closeCard();
+  rest();focusedCat=cat;closeCard();
   // Rearrange books of this cat in a nice circular pattern around cat node
   const cn=catNodes.find(c=>c.cat===cat);
   const books=bookNodes.filter(bn=>bn.book.cat===cat);
