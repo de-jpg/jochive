@@ -267,7 +267,7 @@ function wake(){
   swinging=true;settled=true;turned=spin=0;air=performance.now()/1000;
   hubs.forEach(n=>{n.vx=n.vy=0;});
   catNodes.forEach(c=>{c.mid={x:(c.x+centerNode.x)/2,y:(c.y+centerNode.y)/2,vx:0,vy:0};});
-  bookNodes.forEach((n,i)=>{const c=catHome[n.book.cat];n.ox=n.x-c.x;n.oy=n.y-c.y;n.k=16+(i*7%11)*2.4;n.vx=n.vy=0;});
+  bookNodes.forEach((n,i)=>{const c=catHome[n.book.cat];n.ox=n.x-c.x;n.oy=n.y-c.y;n.k=26+(i*7%11)*2.4;n.vx=n.vy=0;});
   spaceOut();
 }
 function rearrange(cat){ // find the new places for one category; the dots then glide to them
@@ -311,7 +311,7 @@ function collide(dt){
       const d=Math.hypot(dx,dy)||1,gap=r-d;if(gap<=0)continue;
       const x=dx/d,y=dy/d,wa=weight(a),wb=weight(b),w=wa+wb,v=(b.vx-a.vx)*x+(b.vy-a.vy)*y,g=gap*.6/w;
       a.x-=x*g*wa;a.y-=y*g*wa;b.x+=x*g*wb;b.y+=y*g*wb;
-      if(v<0){const p=-1.25*v/w;a.vx-=x*p*wa;a.vy-=y*p*wa;b.vx+=x*p*wb;b.vy+=y*p*wb;}
+      if(v<0){const p=-v/w;a.vx-=x*p*wa;a.vy-=y*p*wa;b.vx+=x*p*wb;b.vy+=y*p*wb;}
       // new headings: what was heading into the other is turned around
       const ia=a.isBook?a.ux*x+a.uy*y:0,ib=b.isBook?b.ux*x+b.uy*y:0,push=Math.min(40,Math.max(0,-v)*.12);
       if(v<-30||ia-ib>0){
@@ -355,14 +355,14 @@ function swing(dt){
   const t=performance.now()/1000,up=Math.min(1,(t-air)/3); // drifting starts gently
   if(!held)aim=Math.sin(t*.21)*.03*up;
   const fx=(n,w)=>(Math.sin(t*.55+n.ph)+Math.sin(t*.23+n.ph*2)*.6)*w*up,fy=(n,w)=>(Math.cos(t*.43+n.ph*1.7)+Math.cos(t*.31+n.ph)*.5)*w*up;
-  spin+=((aim-turned)*22-spin*4.2)*dt;turned+=spin*dt;
-  const co=Math.cos(turned),si=Math.sin(turned),f=Math.exp(-2.9*dt),fb=Math.exp(-7.5*dt);
+  spin+=((aim-turned)*18-spin*9)*dt;turned+=spin*dt;
+  const co=Math.cos(turned),si=Math.sin(turned),f=Math.exp(-9*dt),fb=Math.exp(-11*dt);
   hubs.forEach(n=>{
-    const k=held?(n===mid?5:11):13,tx=n===mid?0:mid.x*.6+n.hx*co-n.hy*si,ty=n===mid?0:mid.y*.6+n.hx*si+n.hy*co;
+    const k=held?(n===mid?6:16):n===mid?38:24,tx=n===mid?0:mid.x*.6+n.hx*co-n.hy*si,ty=n===mid?0:mid.y*.6+n.hx*si+n.hy*co;
     n.fx=(tx+fx(n,n===mid?3:5)-n.x)*k;n.fy=(ty+fy(n,n===mid?3:5)-n.y)*k;
   });
   catNodes.forEach((n,i)=>{ // elastic lines to the middle, and room between categories
-    const dx=n.x-mid.x,dy=n.y-mid.y,d=Math.hypot(dx,dy)||1,len=Math.hypot(n.hx,n.hy),p=(d-len)*(d>len?30:6);
+    const dx=n.x-mid.x,dy=n.y-mid.y,d=Math.hypot(dx,dy)||1,len=Math.hypot(n.hx,n.hy),p=(d-len)*(d>len?9:4);
     n.fx-=dx/d*p;n.fy-=dy/d*p;mid.fx+=dx/d*p;mid.fy+=dy/d*p;
     for(let j=i+1;j<catNodes.length;j++){
       const b=catNodes[j],x=b.x-n.x,y=b.y-n.y,q=Math.hypot(x,y)||1;
@@ -371,7 +371,7 @@ function swing(dt){
   });
   if(held&&held.isBook){ // a held book tugs its category along
     const c=lead,dx=held.x-c.x,dy=held.y-c.y,d=Math.hypot(dx,dy)||1,len=Math.hypot(held.ox,held.oy);
-    if(d>len){c.fx+=dx/d*(d-len)*34;c.fy+=dy/d*(d-len)*34;}
+    if(d>len){c.fx+=dx/d*(d-len)*12;c.fy+=dy/d*(d-len)*12;}
   }
   let fastest=Math.abs(spin)*200;
   const move=(n,m,f)=>{
@@ -402,7 +402,7 @@ function swing(dt){
   });
   collide(dt);
   catNodes.forEach(c=>{ // the middle of each line lags behind, so it bends
-    const m=c.mid,q=Math.exp(-2.4*dt);
+    const m=c.mid,q=Math.exp(-17*dt);
     m.vx=(m.vx+((c.x+mid.x)/2-m.x)*230*dt)*q;m.vy=(m.vy+((c.y+mid.y)/2-m.y)*230*dt)*q;m.x+=m.vx*dt;m.y+=m.vy*dt;
     fastest=Math.max(fastest,Math.abs(m.vx),Math.abs(m.vy));
   });
