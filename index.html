@@ -139,7 +139,7 @@ function nameX(){
 function keep(n,x,y){
   for(let k=0;k<6;k++)for(const o of all)if(o!==n){const dx=x-o.hx,dy=y-o.hy,d=Math.hypot(dx,dy)||1,room=(o===N.jo?78:84)*S;if(d<room){x=o.hx+(d>1?dx/d:1)*room;y=o.hy+(d>1?dy/d:0)*room}}
   n.hx=Math.max(56,Math.min(W-56,x));n.hy=Math.max(66,Math.min(H-66,y));n.up=n.hy<N.jo.hy;
-  n.put={tall,x:(n.hx-W/2)/S,y:(n.hy-H/2+16)/S};n.sx=n.sy=0;
+  n.put={tall,x:(n.hx-W/2)/S,y:(n.hy-H/2+16)/S};n.sx=n.sy=0;n.left=true;
 }
 function size(){
   const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;tall=W<H*1.05;
@@ -158,23 +158,25 @@ function place(){const c=cam,z=c.z;for(const n of spokes)n.el.style.transform=`t
 // ── MOVEMENT ──
 // Every dot is a weight on a soft spring to its home. The lines are elastic: stretch one
 // and it drags jo along, who drags the rest. Dots are solid and bounce off each other, and a dot that is
-// swept past the others stirs them. Swing one around jo and the whole thing turns with it,
-// like a hanging mobile. It moves as if through water: it glides to a stop and never springs back.
+// swept past the others stirs them. It moves as if through water: it glides to a stop and never springs back.
 let held=null,grab=null,clock=0,turned=0,spin=0;
 const heavy=new Map([[N.jo,1.5],[N.drawings,1.15],[N.models,.8],[N.concepts,1],[N.books,1.3]]);
+// the others lean a little towards the way a dot is dragged, never more than a short step.
+// A dot that has just been let go does not lean: it stays exactly where it was left.
+const lean=(n,r)=>n.left?0:turned*Math.min(1,130*S/(r+1));
 function step(dt){
   N.jo.name+=(nameX()-N.jo.name)*(1-Math.exp(-6*dt));
   for(const n of spokes)n.side+=((n.up?1:0)-n.side)*(1-Math.exp(-7*dt)); // a word moves over when its dot is left on the other side of jo
   clock+=dt;const jo=N.jo;
   // how far the held dot has been swung around jo, followed with some weight
   let aim=0;
-  if(held&&held!==jo){const x=held.x-jo.x,y=held.y-jo.y,a=held.hx-jo.hx,b=held.hy-jo.hy,far=Math.min(1,Math.hypot(x,y)/(110*S));aim=Math.atan2(a*y-b*x,a*x+b*y);if(Math.abs(aim)>2.4&&aim*turned<0)aim=-aim;aim=Math.max(-1.25,Math.min(1.25,aim*.7))*far}
+  if(held&&held!==jo){const x=held.x-jo.x,y=held.y-jo.y,a=held.hx-jo.hx,b=held.hy-jo.hy,far=Math.min(1,Math.hypot(x,y)/(110*S));aim=Math.atan2(a*y-b*x,a*x+b*y);if(Math.abs(aim)>2.4&&aim*turned<0)aim=-aim;aim=Math.max(-.3,Math.min(.3,aim*.3))*far}
   spin+=((aim-turned)*18-spin*9)*dt;turned+=spin*dt;
-  const co=Math.cos(turned),si=Math.sin(turned);
+  if(!held&&Math.abs(turned)<.004)for(const n of spokes)n.left=false;
   for(const n of all){
     const w=n===jo?7:15;
     let ax=n.hx,ay=n.hy;const fade=Math.exp(-.55*dt);n.sx=(n.sx||0)*fade;n.sy=(n.sy||0)*fade;
-    if(n!==jo){const x=n.hx-jo.hx,y=n.hy-jo.hy,e=n.r*S+58;ax=Math.max(e,Math.min(W-e,jo.hx+(jo.x-jo.hx)*.6+x*co-y*si));ay=Math.max(e,Math.min(H-e,jo.hy+(jo.y-jo.hy)*.6+x*si+y*co))}
+    if(n!==jo){const x=n.hx-jo.hx,y=n.hy-jo.hy,e=n.r*S+58,a=lean(n,Math.hypot(x,y)),co=Math.cos(a),si=Math.sin(a),go=n.left?0:.35;ax=Math.max(e,Math.min(W-e,jo.hx+(jo.x-jo.hx)*go+x*co-y*si));ay=Math.max(e,Math.min(H-e,jo.hy+(jo.y-jo.hy)*go+x*si+y*co))}
     let tx=ax+n.sx+Math.sin(clock*.55+n.ph)*w*S+Math.sin(clock*.23+n.ph*2)*w*.6*S,ty=ay+n.sy+Math.cos(clock*.43+n.ph*1.7)*w*S;
     if(mx>0&&!held){const dx=mx-n.x,dy=my-n.y,d=Math.hypot(dx,dy);if(d<190&&d>1){const k=(1-d/190)*26;tx+=dx/d*Math.min(k,d);ty+=dy/d*Math.min(k,d)}}
     const k=held?(n===jo?6:16):n===jo?36:24; // homes let go a little while a dot is being dragged
