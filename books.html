@@ -15,7 +15,6 @@
 <meta property="og:image:alt" content="josiah prince gomez in red letters on black"/>
 <meta name="twitter:card" content="summary_large_image"/>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23dc3232'/%3E%3C/svg%3E"/>
-<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 html,body{width:100%;height:100%;background:#000;overflow:hidden;font-family:'Courier New',Courier,monospace;color:rgba(255,255,255,0.8);}
@@ -219,7 +218,6 @@ function allNodes(){return[centerNode,...catNodes,...bookNodes];}
 
 // ── PHYSICS ──
 const DAMP=0.72,BOOK_REPEL=900,BOOK_ATTRACT=0.028,CAT_BOOK_IDEAL=100,CENTER_CAT_IDEAL=CAT_R;
-let simStep=0;
 
 function simulate(){
   // Repulsion between book nodes
@@ -246,7 +244,9 @@ function simulate(){
   });
   // Cat nodes stay in place (fixed)
   // Integrate books only
-  bookNodes.forEach(n=>{n.vx*=DAMP;n.vy*=DAMP;n.x+=n.vx;n.y+=n.vy;});
+  let fastest=0;
+  bookNodes.forEach(n=>{n.vx*=DAMP;n.vy*=DAMP;n.x+=n.vx;n.y+=n.vy;fastest=Math.max(fastest,Math.abs(n.vx),Math.abs(n.vy));});
+  return fastest;
 }
 
 // ── DRAW GRAPH ──
@@ -276,9 +276,8 @@ function coverImage(b){
     if(loading>=6)return null;
     loading++;
     const im=b.img=new Image();
-    im.onload=()=>{loading--;im.at=performance.now();};
-    im.onerror=()=>{loading--;b.img=null;};
     im.src=photoUrl(b.cover,'M');
+    im.decode().then(()=>{loading--;im.at=performance.now();},()=>{loading--;b.img=null;}).finally(()=>{stale=true;});
     return null;
   }
   return b.img.at?b.img:null;
@@ -305,6 +304,19 @@ function drawCover(bn,s,al,big){
   return w/2;
 }
 
+// One picture per glow colour, instead of a new gradient for every dot in every frame
+const glows={};
+function glow(col,x,y,r,al){
+  let c=glows[col];
+  if(!c){
+    c=glows[col]=document.createElement('canvas');c.width=c.height=128;
+    const g=c.getContext('2d'),f=g.createRadialGradient(64,64,0,64,64,64);
+    f.addColorStop(0,hexA(col,1));f.addColorStop(1,'transparent');g.fillStyle=f;g.fillRect(0,0,128,128);
+  }
+  gx.globalAlpha=al;gx.drawImage(c,x-r,y-r,r*2,r*2);gx.globalAlpha=1;
+}
+const catOf=Object.fromEntries(catNodes.map(c=>[c.cat,c]));
+
 function drawGraph(){
   const near=focusedCat?1:Math.max(0,Math.min(1,(zoom-1.35)/0.45));
   coverAmount=calm?near:coverAmount+(near-coverAmount)*0.12;
@@ -329,28 +341,26 @@ function drawGraph(){
     });
   }
 
-  // Cat → book edges
-  filteredBooks.forEach(bn=>{
-    const cn=catNodes.find(c=>c.cat===bn.book.cat);
-    if(!cn)return;
+  // Cat → book edges: one stroke for each colour
+  const live=[];
+  visibleCatNodes.forEach(cn=>{
     const sc=w2s(cn.x,cn.y);
-    const sb=w2s(bn.x,bn.y);
-    const col=CAT_COLORS[bn.book.cat];
-    const isHovConn=connected.has(bn);
-    const isHovSelf=hoveredBook===bn;
-    const al=isHovSelf?0.7:isHovConn?0.5:(hoveredBook?0.08:0.28);
-    const lw=isHovConn||isHovSelf?1.5:0.6;
-    const g=gx.createLinearGradient(sc.x,sc.y,sb.x,sb.y);
-    g.addColorStop(0,hexA(col,al));g.addColorStop(1,hexA(col,al*0.5));
-    gx.strokeStyle=g;gx.lineWidth=lw;
+    gx.strokeStyle=hexA(CAT_COLORS[cn.cat],hoveredBook?0.06:0.21);gx.lineWidth=0.6;gx.beginPath();
+    filteredBooks.forEach(bn=>{
+      if(bn.book.cat!==cn.cat)return;
+      if(bn===hoveredBook||connected.has(bn)){live.push(bn);return;}
+      const sb=w2s(bn.x,bn.y);gx.moveTo(sc.x,sc.y);gx.lineTo(sb.x,sb.y);
+    });
+    gx.stroke();
+  });
+  live.forEach(bn=>{
+    const cn=catOf[bn.book.cat],sc=w2s(cn.x,cn.y),sb=w2s(bn.x,bn.y),col=CAT_COLORS[bn.book.cat];
+    gx.strokeStyle=hexA(col,bn===hoveredBook?0.52:0.38);gx.lineWidth=1.5;
     gx.beginPath();gx.moveTo(sc.x,sc.y);gx.lineTo(sb.x,sb.y);gx.stroke();
-    // Connected book→book edges on hover
-    if(isHovConn&&hoveredBook){
+    if(bn!==hoveredBook){
       const sh=w2s(hoveredBook.x,hoveredBook.y);
-      gx.strokeStyle=hexA(col,0.3);gx.lineWidth=0.6;
-      gx.setLineDash([3,4]);
-      gx.beginPath();gx.moveTo(sh.x,sh.y);gx.lineTo(sb.x,sb.y);gx.stroke();
-      gx.setLineDash([]);
+      gx.strokeStyle=hexA(col,0.3);gx.lineWidth=0.6;gx.setLineDash([3,4]);
+      gx.beginPath();gx.moveTo(sh.x,sh.y);gx.lineTo(sb.x,sb.y);gx.stroke();gx.setLineDash([]);
     }
   });
 
@@ -366,9 +376,7 @@ function drawGraph(){
     let r=(isSel?7:isHov?6.5:isConn?5:4)*Math.max(0.8,Math.min(zoom*1.1,2));
     const al=isHov||isSel?1:isConn?0.9:(hoveredBook?0.3:0.9);
     if(isHov||isSel||isConn){
-      const g=gx.createRadialGradient(s.x,s.y,0,s.x,s.y,r*5);
-      g.addColorStop(0,hexA(col,isHov||isSel?0.45:0.2));g.addColorStop(1,'transparent');
-      gx.fillStyle=g;gx.beginPath();gx.arc(s.x,s.y,r*5,0,Math.PI*2);gx.fill();
+      glow(col,s.x,s.y,r*5,isHov||isSel?0.45:0.2);
     }
     // A book that is out is a ring, not a dot
     gx.beginPath();gx.arc(s.x,s.y,r,0,Math.PI*2);
@@ -403,9 +411,7 @@ function drawGraph(){
     const col=CAT_COLORS[cn.cat];
     const isHov=hoveredCat===cn.id,isFoc=focusedCat===cn.cat;
     const r=(isFoc?14:isHov?13:10)*Math.max(0.75,Math.min(zoom,1.5));
-    const g=gx.createRadialGradient(s.x,s.y,0,s.x,s.y,r*5);
-    g.addColorStop(0,hexA(col,isHov||isFoc?0.45:0.25));g.addColorStop(1,'transparent');
-    gx.fillStyle=g;gx.beginPath();gx.arc(s.x,s.y,r*5,0,Math.PI*2);gx.fill();
+    glow(col,s.x,s.y,r*5,isHov||isFoc?0.45:0.25);
     gx.fillStyle=col;gx.beginPath();gx.arc(s.x,s.y,r,0,Math.PI*2);gx.fill();
     // Label
     gx.font=`bold ${Math.round(13*Math.max(0.93,Math.min(zoom,1.2)))}px 'Courier New',monospace`;
@@ -418,9 +424,7 @@ function drawGraph(){
   if(!focusedCat){
     const sc=w2s(centerNode.x,centerNode.y);
     const r=12*Math.max(0.8,Math.min(zoom,1.5));
-    const g=gx.createRadialGradient(sc.x,sc.y,0,sc.x,sc.y,r*4);
-    g.addColorStop(0,'rgba(255,255,255,0.3)');g.addColorStop(1,'transparent');
-    gx.fillStyle=g;gx.beginPath();gx.arc(sc.x,sc.y,r*4,0,Math.PI*2);gx.fill();
+    glow('#ffffff',sc.x,sc.y,r*4,0.3);
     gx.fillStyle='rgba(255,255,255,0.85)';
     gx.beginPath();gx.arc(sc.x,sc.y,r,0,Math.PI*2);gx.fill();
     gx.font=`13px 'Courier New',monospace`;gx.textAlign='center';
@@ -438,9 +442,10 @@ let mouseX=W/2,mouseY=H/2;
 let mouseOn=false; // true only for a real mouse, never for touch
 window.addEventListener('pointermove',e=>{mouseOn=e.pointerType==='mouse'&&matchMedia('(any-hover:hover)').matches;mouseX=e.clientX;mouseY=e.clientY;});
 
+let cursorDrawn=false;
 function drawCursor(){
-  ux.clearRect(0,0,W,H);
-  if(!mouseOn){hoveredBook=null;hoveredCat=null;return;}
+  if(!mouseOn){if(cursorDrawn){ux.clearRect(0,0,W,H);cursorDrawn=false;hoveredBook=null;hoveredCat=null;}return;}
+  cursorDrawn=true;ux.clearRect(0,0,W,H);
   const panelOpen=document.getElementById('dim').classList.contains('on');
   if(panelOpen){hoveredBook=null;hoveredCat=null;}
   if(!panelOpen){
@@ -472,51 +477,63 @@ function drawCursor(){
 }
 
 // ── LOOP ──
-let last=Date.now();
+let last=performance.now();
+const opening={trip:0,busy:false}; // the library unfolding from one dot
+let stale=true,seen='',lastCover=0; // stale: something changed that the camera does not show
+window.addEventListener('resize',()=>{stale=true;});
 function loop(){
-  const now=Date.now();
-  const dt=(now-last)/1000;last=now;
-  {
-    // Lerp camera
-    if(calm){camX=targetCamX;camY=targetCamY;zoom=targetZoom;}
-    camX+=(targetCamX-camX)*0.08;
-    camY+=(targetCamY-camY)*0.08;
-    zoom+=(targetZoom-zoom)*0.06;
-    if(simStep<800)simulate();
-    simStep++;
-    drawGraph();
+  if(calm){camX=targetCamX;camY=targetCamY;zoom=targetZoom;}
+  else{
+    // same speed on every screen, however often it refreshes
+    const now=performance.now(),k=Math.min(4,(now-last)/16.7);last=now;
+    const move=1-0.92**k,scale=1-0.94**k,near=(a,b,e)=>Math.abs(a-b)<e?b:a;
+    camX=near(camX+(targetCamX-camX)*move,targetCamX,.02);
+    camY=near(camY+(targetCamY-camY)*move,targetCamY,.02);
+    zoom=near(zoom+(targetZoom-zoom)*scale,targetZoom,.0004);
   }
+  if(!settled&&!opening.busy&&(simulate()<.05||++steps>200))settled=true; // the last tiny jitter never dies out by itself
+  const view=[camX,camY,zoom,spread,hoveredBook&&hoveredBook.id,hoveredCat,selectedBook&&selectedBook.id,focusedCat].join();
+  // covers may still be loading or fading in
+  const fading=coverAmount>0&&(loading>0||coverAmount<.99||bookNodes.some(n=>n.book.img&&n.book.img.at>performance.now()-350));
+  if(stale||!settled||view!==seen||fading||coverAmount!==lastCover){lastCover=coverAmount;stale=false;seen=view;drawGraph();}
   drawCursor();
   requestAnimationFrame(loop);
 }
 
-for(let i=0;i<300;i++)simulate(); // settle before the first frame
+let settled=false,steps=0;
+for(let i=0;i<150;i++)simulate(); // most of the way there before the first frame
 requestAnimationFrame(loop);
 
 // ── ARRIVING AND LEAVING ──
-const seedDot=document.getElementById('seed');let opening=0;
+const seedDot=document.getElementById('seed');
 function unfold(from,to,ms,done){
-  const id=++opening,t0=performance.now();
-  seedDot.hidden=false;document.body.classList.add('opening');document.body.classList.toggle('at-once',to===1);
+  const id=++opening.trip,t0=performance.now();
+  opening.busy=true;seedDot.hidden=false;document.body.classList.add('opening');document.body.classList.toggle('at-once',to===1);
   const tick=now=>{
-    if(id!==opening)return;
+    if(id!==opening.trip)return;
     const t=Math.max(0,Math.min(1,(now-t0)/ms)),v=from+(to-from)*(t<.5?4*t**3:1-(-2*t+2)**3/2);
     spread=v;gc.style.opacity=Math.min(1,v*1.5);
     seedDot.style.opacity=1-Math.max(0,(v-.45)/.55);seedDot.style.transform=`scale(${1-.25*v})`;
     if(to&&t>.55)document.body.classList.remove('opening');
-    if(t<1)requestAnimationFrame(tick);else done();
+    if(t<1)requestAnimationFrame(tick);else{opening.busy=false;done();}
   };
   tick(t0);
 }
 function openUp(){unfold(0,1,950,()=>{seedDot.hidden=true;gc.style.opacity='';});}
-let travel=null;try{travel=sessionStorage.travel;delete sessionStorage.travel;}catch{}
-if(travel==='library'&&!calm)openUp();
+function arriveHere(){
+  let travel=null;try{travel=sessionStorage.travel;delete sessionStorage.travel;}catch{}
+  if(travel==='library'&&!calm)openUp();
+  setTimeout(refreshStatuses,travel?1300:300);
+}
+// The front page may have prepared this page in the background; start when it is shown
+if(document.prerendering)document.addEventListener('prerenderingchange',arriveHere,{once:true});else arriveHere();
+const plainCut=document.createElement('style');plainCut.textContent='@view-transition{navigation:none}'; // the dot is the transition
 document.getElementById('home').addEventListener('click',e=>{
   if(calm||e.metaKey||e.ctrlKey||e.shiftKey)return;
   e.preventDefault();targetCamX=targetCamY=0;
-  unfold(1,0,560,()=>{try{sessionStorage.travel='home';}catch{}location.href='./';});
+  unfold(1,0,560,()=>{try{sessionStorage.travel='home';}catch{}document.head.append(plainCut);location.href='./';});
 });
-window.addEventListener('pageshow',e=>{if(e.persisted&&!calm)openUp();});
+window.addEventListener('pageshow',e=>{if(e.persisted){plainCut.remove();if(!calm)openUp();}});
 
 // ── INTERACTION ──
 const pointers=new Map();
@@ -603,7 +620,7 @@ function focusCat(cat){
   // Zoom to this cat
   targetCamX=-cn.x;targetCamY=-cn.y;targetZoom=Math.min(1.8,Math.min(W,H)/360);
   document.getElementById('returnBtn').style.display='block';
-  simStep=0;
+  settled=false;steps=0;
 }
 
 function returnToFull(){
@@ -623,13 +640,20 @@ function getStatus(b){
   if(!st||(st.state==='reserved'&&st.until<new Date()))return null; // unclaimed reservations lapse
   return st;
 }
+// Loans and email come from other sites, so they load after the library is up
+let loansP=null,mailP=null;
+function loans(){return loansP??=import('./loans.js').catch(e=>{loansP=null;throw e;});}
+function mail(){return mailP??=new Promise((ok,no)=>{
+  const t=document.createElement('script');t.src='https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js';
+  t.onload=()=>{emailjs.init({publicKey:EMAILJS_PUBLIC});ok(emailjs);};t.onerror=()=>{mailP=null;no(new Error('email did not load'));};
+  document.head.appendChild(t);
+});}
 async function refreshStatuses(){
-  if(!window.loans||Date.now()-statusAt<20000)return;
+  if(Date.now()-statusAt<20000)return;
   statusAt=Date.now();
-  try{statuses=await window.loans.statuses();if(currentBook)paintStatus();}
+  try{statuses=await (await loans()).statuses();stale=true;if(currentBook)paintStatus();}
   catch(e){statusAt=0;console.error('loan status:',e);}
 }
-window.addEventListener('loans-ready',refreshStatuses);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStatuses();});
 
 // ── BOOK CARD ──
@@ -683,6 +707,7 @@ function closeLoan(){$('loanModal').classList.remove('active');}
 $('loanBtn').onclick=()=>{
   $('lmTitle').textContent=currentBook.title;$('loanErr').textContent='';
   $('loanModal').classList.add('active');$('nameInput').focus();
+  loans().catch(()=>{});mail().catch(()=>{});
 };
 $('loanCancel').onclick=closeLoan;
 $('loanModal').onclick=e=>{if(e.target===$('loanModal'))closeLoan();};
@@ -697,13 +722,12 @@ $('loanForm').onsubmit=async e=>{
   if(insta&&!/^[A-Za-z0-9._]{1,30}$/.test(insta)){err.textContent='that instagram name has characters instagram does not allow. check it or leave it empty.';$('instaInput').focus();return;}
   btn.disabled=true;btn.textContent='sending';
   try{
-    if(!window.loans)throw new Error('loan service did not load');
-    await Promise.race([window.loans.request(b.key,name,insta),new Promise((_,no)=>setTimeout(()=>no(new Error('timed out')),15000))]);
+    await Promise.race([loans().then(l=>l.request(b.key,name,insta)),new Promise((_,no)=>setTimeout(()=>no(new Error('timed out')),15000))]);
     requested.add(b.key);
     closeLoan();
     if(currentBook===b){paintStatus();$('dcS').textContent="request sent. jo will confirm it with you.";}
     // The request is already saved; this email only alerts jo.
-    if(window.emailjs)emailjs.send(EMAILJS_SERVICE,EMAILJS_TEMPLATE,{'user-name':insta?`${name} (@${insta})`:name,'book_title':b.title,'book_author':b.author==='N/A'?'':b.author}).catch(x=>console.error('email:',x));
+    mail().then(m=>m.send(EMAILJS_SERVICE,EMAILJS_TEMPLATE,{'user-name':insta?`${name} (@${insta})`:name,'book_title':b.title,'book_author':b.author==='N/A'?'':b.author})).catch(x=>console.error('email:',x));
   }catch(x){
     console.error('loan request:',x);
     err.textContent='the request was not sent. check your connection and try again, or message jo directly.';
@@ -742,19 +766,6 @@ $('searchInput').addEventListener('input',e=>{
 // ── LEGEND ──
 $('legend').innerHTML=Object.entries(CAT_COLORS).map(([c,col])=>`<div class="li cat"><div class="ld" style="background:${col}"></div><div class="ll">${c.toLowerCase()}</div></div>`).join('')+'<div class="li"><div class="ld out"></div><div class="ll">out on loan</div></div>';
 
-window.addEventListener('load',()=>{if(window.emailjs)emailjs.init({publicKey:EMAILJS_PUBLIC});});
-</script>
-<script type="module">
-import {db} from './firebase.js';
-import {collection,getDocs,addDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
-window.loans={
-  async statuses(){
-    const snap=await getDocs(collection(db,'status'));
-    return new Map(snap.docs.map(d=>[d.id,{state:d.data().state,until:d.data().until.toDate()}]));
-  },
-  request:(bookId,name,insta)=>addDoc(collection(db,'requests'),{bookId,name,insta,status:'pending',createdAt:serverTimestamp()})
-};
-window.dispatchEvent(new Event('loans-ready'));
 </script>
 </body>
 </html>
