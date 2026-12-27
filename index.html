@@ -30,6 +30,13 @@ a{color:inherit;-webkit-tap-highlight-color:transparent}
 #net{position:absolute;inset:0;width:100%;height:100%}
 .node{position:absolute;left:0;top:0;text-decoration:none;color:#fff;white-space:nowrap;text-align:center;font-size:18px;opacity:0;transition:opacity .6s}
 .ready .node{opacity:1}
+.node i{font-style:normal}
+/* during the intro the words fill up letter by letter */
+.intro .node{opacity:1;transition:none}
+.intro .node i{opacity:0}
+.intro .node i.in{opacity:1}
+.intro.rest .node i{opacity:1;transition:opacity .5s}
+.intro.rest .node i.in{transition:none}
 .leaving .node{opacity:0;transition-duration:.15s}
 .node span{display:block;padding:14px 12px}
 .node b{font-weight:inherit;padding:1px 5px}
@@ -121,7 +128,7 @@ let W,H,S,tall,mx=-999,my=-999;
 for(const[k,n]of Object.entries(N)){
   if(!n.href)continue;
   n.el=el('a','node');n.el.href=n.href;n.el.draggable=false;
-  const s=el('span');s.append(el('b',null,k));n.el.append(s);hub.append(n.el);
+  const s=el('span');const b=el('b');n.chars=[...k].map(c=>el('i',null,c));b.append(...n.chars);n.el.setAttribute('aria-label',k);s.append(b);n.el.append(s);hub.append(n.el);
 }
 // jo's name sits under his dot, nudged aside only when a line would run through it
 function nameX(){
@@ -137,7 +144,7 @@ function size(){
     n.x=n.hx;n.y=n.hy;n.vx=n.vy=0;
   }
   for(const n of spokes){n.m.x=(n.x+N.jo.x)/2;n.m.y=(n.y+N.jo.y)/2;n.m.vx=n.m.vy=0}
-  setName();place();
+  place();setName();
 }
 function place(){const c=cam,z=c.z;for(const n of spokes)n.el.style.transform=`translate(${c.n.x+(n.x-c.n.x)*z}px,${c.n.y+(n.y-c.n.y)*z+(n.up?-1:1)*(n.r*S*z-2)}px) translate(-50%,${n.up?-100:0}%)`}
 
@@ -183,63 +190,67 @@ function string(n,al){
 const along=(n,t)=>{const a=N.jo,cxp=n.m.x*2-(a.x+n.x)/2,cyp=n.m.y*2-(a.y+n.y)/2,u=1-t;return[u*u*a.x+2*u*t*cxp+t*t*n.x,u*u*a.y+2*u*t*cyp+t*t*n.y]};
 // Now and then jo sends a spark to one of the dots
 let spark=null,rest=1.2,turn=0;
-// The intro: the white dot writes the name, then goes to the centre. J and O go
-// with it; the other letters fly out, pull the lines behind them and become the dots.
+// The intro: the white dot writes the name, then goes to the centre and sends out
+// the four dots. The letters of the name fly to the same letters in the words.
 const NAME='JOSIAH PRINCE GOMEZ';let T=calm?99:0,seen=false;
 try{seen=sessionStorage.jochive==='1';sessionStorage.jochive='1'}catch{}
 // plays on a first visit and on every reload, but not on the way back from the library
 if(seen&&performance.getEntriesByType('navigation')[0]?.type!=='reload')T=99;
 const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
 const mix=(a,b,t)=>a+(b-a)*t;
-const WRITE=.2,FLY=1.95,LAND=FLY+.8,END=FLY+1.35; // seconds
+const WRITE=.15,FLY=1.7,LAND=FLY+.95,END=LAND+.65; // seconds
 const letters=[...NAME].map((ch,i)=>({ch,i})).filter(l=>l.ch!==' ');
+// which letter of the name fills which letter of a word; H, I and Z fit nowhere, so the dot takes them in
+for(const[i,k,c]of[[2,'books',4],[3,'drawings',4],[4,'drawings',2],[7,'concepts',5],[8,'drawings',1],[10,'drawings',5],[11,'concepts',0],[12,'concepts',4],[14,'drawings',6],[15,'books',1],[16,'models',0],[17,'models',3]])
+  Object.assign(letters.find(l=>l.i===i),{to:N[k],el:N[k].chars[c]});
 function setName(){ // one line on a wide screen, three on a tall one
-  const gap=tall?Math.min((W-56)/5.6,64):Math.min((W-90)/19.6,58);
+  const gap=tall?Math.min((W-56)/5.6,38):Math.min((W-90)/19.6,30);
   let row=0,col=0;
   for(const[i,ch]of[...NAME].entries()){
     if(ch===' '&&tall){row++;col=0;continue}
     const l=letters.find(l=>l.i===i);
-    if(l){l.x=tall?W/2+(col-2.5)*gap:W/2+(i-9)*gap;l.y=H/2+(tall?(row-1)*gap*1.25:0)}
+    if(l){l.x=tall?W/2+(col-2.5)*gap:W/2+(i-9)*gap;l.y=H/2+(tall?(row-1)*gap*1.3:0)}
     col++;
   }
-  setName.big=gap*(tall?1.15:1.05);
-  // letters on the left go to the dots on the left, taking turns between upper and lower
-  const turn=[0,0],pairs=[[N.drawings,N.books],[N.models,N.concepts]];spokes.forEach(n=>n.n=0);
-  for(const l of letters.slice(2)){const s=l.x<W/2-1?0:1;l.to=pairs[s][turn[s]++%2];l.k=l.to.n++}
+  setName.big=gap*(tall?1.05:1);
+  // where each letter sits in its word, measured from the dot
+  cx.font="18px 'Courier New',monospace";cx.textBaseline='middle';const up=cx.measureText('x').fontBoundingBoxAscent;
+  for(const l of letters)if(l.to){const r=l.el.getBoundingClientRect();l.ox=r.x+r.width/2-l.to.x;l.oy=r.y+up-l.to.y}
 }
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const blend=(a,b,t)=>{a=rgb(a);b=rgb(b);return`rgb(${a.map((v,i)=>Math.round(mix(v,b[i],t)))})`};
 const out=t=>1-(1-Math.max(0,Math.min(1,t)))**3;
+let sent=false;
 function intro(){
-  const jo=N.jo,n=letters.length,first=letters[0],end=letters[n-1],f=ease((T-FLY)/(LAND-FLY));
+  const jo=N.jo,n=letters.length,first=letters[0],end=letters[n-1],f=ease((T-FLY)/.6),g=setName.big;
   // where the white dot is: just ahead of the letter it is writing, then on its way to the centre
-  const pen=mix(-.8,n+2,Math.min(1,Math.max(0,(T-WRITE)/1.3))),u=Math.min(pen,n-.2),a=letters[Math.max(0,Math.floor(u))],b=letters[Math.min(n-1,Math.floor(u)+1)],g=setName.big,k=u-Math.floor(u);
+  const pen=mix(-.8,n+2,Math.min(1,Math.max(0,(T-WRITE)/1.15))),u=Math.min(pen,n-.2),a=letters[Math.max(0,Math.floor(u))],b=letters[Math.min(n-1,Math.floor(u)+1)],k=u-Math.floor(u);
   const px=u<0?first.x+u*g:u>=n-1?end.x+(u-n+1)*g:mix(a.x,b.x,k),py=u<0?first.y:u>=n-1?end.y:mix(a.y,b.y,k);
   const dot={x:mix(px,jo.x,f),y:mix(py,jo.y,f)+Math.sin(Math.PI*f)*g*1.1};
+  // the four dots leave from the white one, each pulling its line
+  const landed=T>=LAND;
+  if(landed&&!sent){sent=true;for(const o of spokes){const d=Math.hypot(o.x-jo.x,o.y-jo.y)||1;o.bump=.8;o.m.vx-=(o.y-jo.y)/d*190;o.m.vy+=(o.x-jo.x)/d*190}}
+  cx.lineWidth=1.4;
+  spokes.forEach((o,i)=>{
+    const e=out((T-FLY-.38-i*.05)/(LAND-FLY-.53));if(!e)return;
+    const x=landed?o.x:mix(dot.x,o.x,e),y=landed?o.y:mix(dot.y,o.y,e);
+    if(landed)string(o,.7);else line(dot,{x,y},o.col,.7);
+    ball(x,y,o.r*S*mix(.35,1,e)*(1+.28*o.bump),o.col);
+  });
   cx.textAlign='center';cx.textBaseline='middle';
-  const type=(l,x,y,size,col,al,ch=l.ch)=>{cx.globalAlpha=al;cx.fillStyle=col;cx.font=`bold ${size}px 'Courier New',monospace`;cx.fillText(ch,x,y)};
-  const heads=[];
+  const type=(ch,x,y,size,col,al,bold)=>{cx.globalAlpha=al;cx.fillStyle=col;cx.font=`${bold?'bold ':''}${size}px 'Courier New',monospace`;cx.fillText(ch,x,y)};
   letters.forEach((l,i)=>{
     const shown=out((pen-i-.35)/2.2);if(!shown)return;
     const y=l.y+(1-shown)*g*.22;
-    if(i<2){type(l,mix(l.x,jo.x+nameX()+(i-.5)*11.5,f),mix(y,jo.y+34*S,f),mix(g,19,f),blend('#dc3232','#ff5a5a',f),shown,f>.7?l.ch.toLowerCase():l.ch);return}
-    const t=(T-FLY-l.k*.07)/(LAND-FLY),e=ease(t),to=l.to;
-    if(t>=1){if(!l.in){l.in=true;to.bump=Math.min(1,to.bump+.55);if(!l.k){const d=Math.hypot(to.x-jo.x,to.y-jo.y)||1;to.m.vx-=(to.y-jo.y)/d*190;to.m.vy+=(to.x-jo.x)/d*190}}return}
-    // fly in a curve: away from the line first, then in towards the dot
-    const cxp=mix(l.x,to.x,.25),cyp=mix(l.y,to.y,.8),v=1-e,x=v*v*l.x+2*v*e*cxp+e*e*to.x,yy=v*v*y+2*v*e*cyp+e*e*to.y;
-    if(!l.k&&e>0)heads.push([to,x,yy,e]);
-    type(l,x,yy,mix(g,to.r*S*1.5,e),blend('#dc3232',to.col,e),shown);
+    if(i<2){type(f>.7?l.ch.toLowerCase():l.ch,mix(l.x,jo.x+nameX()+(i-.5)*11.5,f),mix(y,jo.y+34*S,f),mix(g,19,f),blend('#dc3232','#ff5a5a',f),shown,true);return}
+    if(!l.to){const e=ease((T-FLY)/.42);if(e<1)type(l.ch,mix(l.x,dot.x,e),mix(y,dot.y,e),Math.max(1,g*(1-e)),'#dc3232',shown,true);return}
+    const e=ease((T-FLY-.05-i*.018)/.8);
+    if(e>=1){l.el.classList.add('in');return}
+    const tx=l.to.x+l.ox,ty=l.to.y+l.oy,v=1-e,cxp=mix(l.x,tx,.3),cyp=mix(l.y,ty,.85);
+    type(e>.55?l.ch.toLowerCase():l.ch,v*v*l.x+2*v*e*cxp+e*e*tx,v*v*y+2*v*e*cyp+e*e*ty,mix(g,18,e),blend('#dc3232','#ffffff',e),shown,e<.55);
   });
-  cx.globalCompositeOperation='destination-over'; // lines run under the letters
-  for(const[to,x,y,e]of heads)line(dot,{x,y},to.col,.7*ease(e*2));
-  for(const n of spokes)if(letters.find(l=>l.to===n&&!l.k).in)string(n,.7);
-  cx.globalCompositeOperation='source-over';cx.globalAlpha=1;
-  for(const n of spokes){ // each letter that lands makes its dot bigger
-    const got=letters.filter(l=>l.to===n&&l.in).length;
-    n.grow=(n.grow||0)+((got?mix(.5,1,got/n.n):0)-(n.grow||0))*.25;
-    if(n.grow>.02)ball(n.x,n.y,n.r*S*n.grow*(1+.28*n.bump),n.col);
-  }
-  const w=out((T-.05)/.25);if(w)ball(dot.x,dot.y,mix(g*.17,jo.r*S,f)*w,'#fff');
+  cx.globalAlpha=1;
+  const w=out((T-.05)/.25);if(w)ball(dot.x,dot.y,mix(Math.max(4.5,g*.17),jo.r*S,f)*w,'#fff');
 }
 let last=0,running=false;
 function line(a,b,col,al){cx.strokeStyle=col;cx.globalAlpha=al;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke();cx.globalAlpha=1}
@@ -267,7 +278,7 @@ function frame(now){
     cx.globalAlpha=1;
   }
   cx.restore();
-  hub.classList.toggle('ready',T>LAND+.25);
+  hub.classList.toggle('intro',!on);hub.classList.toggle('rest',!on&&T>LAND+.1);hub.classList.toggle('ready',!!on);
   requestAnimationFrame(frame);
 }
 function run(){if(!running){running=true;last=performance.now();requestAnimationFrame(frame)}}
