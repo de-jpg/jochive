@@ -130,21 +130,30 @@ for(const[k,n]of Object.entries(N)){
 }
 // jo's name sits under his dot, nudged aside only when a line would run through it
 function nameX(){
-  const at=n=>(n.x-N.jo.x)*34*S/Math.max(34*S,n.y-N.jo.y);
-  return Math.max(-9,Math.min(0,at(N.concepts)-22))||Math.min(9,Math.max(0,at(N.books)+22));
+  let l=-99,r=99;
+  for(const n of spokes)if(n.y>N.jo.y+10){const x=(n.x-N.jo.x)*34*S/Math.max(34*S,n.y-N.jo.y);if(x<0)l=Math.max(l,x);else r=Math.min(r,x)}
+  if(r-l<40)return Math.max(-26,Math.min(26,-l>r?r-22:l+22)); // no room between two lines: take the wider side
+  return Math.max(-24,Math.min(24,Math.max(l+22,Math.min(0,r-22))));
+}
+// a dot stays where it is left: far enough from the others, and with its word on the screen
+function keep(n,x,y){
+  for(let k=0;k<6;k++)for(const o of all)if(o!==n){const dx=x-o.hx,dy=y-o.hy,d=Math.hypot(dx,dy)||1,room=(o===N.jo?78:84)*S;if(d<room){x=o.hx+(d>1?dx/d:1)*room;y=o.hy+(d>1?dy/d:0)*room}}
+  n.hx=Math.max(56,Math.min(W-56,x));n.hy=Math.max(66,Math.min(H-66,y));n.up=n.hy<N.jo.hy;
+  n.put={tall,x:(n.hx-W/2)/S,y:(n.hy-H/2+16)/S};n.sx=n.sy=0;
 }
 function size(){
   const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;tall=W<H*1.05;
   cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);
   S=Math.min(tall?Math.min(W/350,H/620):Math.min(W/760,H/520),1.3)*.74;
   for(const n of all){
-    const p=tall?n.tall:n.wide;n.up=p[1]<0;n.hx=W/2+p[0]*S;n.hy=H/2+p[1]*S-16;
+    const own=n.put&&n.put.tall===tall,p=own?[n.put.x,n.put.y]:tall?n.tall:n.wide;n.up=p[1]<0;n.side=n.up?1:0;n.hx=W/2+p[0]*S;n.hy=H/2+p[1]*S-16;
+    if(own){n.hx=Math.max(56,Math.min(W-56,n.hx));n.hy=Math.max(66,Math.min(H-66,n.hy))}
     n.x=n.hx;n.y=n.hy;n.vx=n.vy=0;
   }
   for(const n of spokes){n.m.x=(n.x+N.jo.x)/2;n.m.y=(n.y+N.jo.y)/2;n.m.vx=n.m.vy=0}
-  place();setName();
+  N.jo.name=nameX();place();setName();
 }
-function place(){const c=cam,z=c.z;for(const n of spokes)n.el.style.transform=`translate(${c.n.x+(n.x-c.n.x)*z}px,${c.n.y+(n.y-c.n.y)*z+(n.up?-1:1)*(n.r*S*z-2)}px) translate(-50%,${n.up?-100:0}%)`}
+function place(){const c=cam,z=c.z;for(const n of spokes)n.el.style.transform=`translate(${c.n.x+(n.x-c.n.x)*z}px,${c.n.y+(n.y-c.n.y)*z+(1-2*n.side)*(n.r*S*z-2)}px) translate(-50%,${-100*n.side}%)`}
 
 // ── MOVEMENT ──
 // Every dot is a weight on a soft spring to its home. The lines are elastic: stretch one
@@ -154,6 +163,8 @@ function place(){const c=cam,z=c.z;for(const n of spokes)n.el.style.transform=`t
 let held=null,grab=null,clock=0,turned=0,spin=0;
 const heavy=new Map([[N.jo,1.5],[N.drawings,1.15],[N.models,.8],[N.concepts,1],[N.books,1.3]]);
 function step(dt){
+  N.jo.name+=(nameX()-N.jo.name)*(1-Math.exp(-6*dt));
+  for(const n of spokes)n.side+=((n.up?1:0)-n.side)*(1-Math.exp(-7*dt)); // a word moves over when its dot is left on the other side of jo
   clock+=dt;const jo=N.jo;
   // how far the held dot has been swung around jo, followed with some weight
   let aim=0;
@@ -283,7 +294,7 @@ function intro(){
   letters.forEach((l,i)=>{
     const shown=ease((pen-l.at-.3+Math.max(0,since)*9)/2.4);if(!shown)return;
     const y=l.y+(1-shown)*g*.16;
-    if(i<2){melt(l,mix(l.x,jo.x+nameX()+(i-.5)*9,f),mix(y,jo.y+34*S,f),mix(g,15,f),'#fff',shown,ease((f-.4)/.45),true);return}
+    if(i<2){melt(l,mix(l.x,jo.x+jo.name+(i-.5)*9,f),mix(y,jo.y+34*S,f),mix(g,15,f),'#fff',shown,ease((f-.4)/.45),true);return}
     if(!l.to){const e=glide((T-FLY)/.75);if(e<1)type(l.ch,mix(l.x,dot.x,e),mix(y,dot.y,e),Math.max(1,g*(1-e)),'#fff',shown*(1-e*e),true);return}
     const e=glide((T-FLY-.02-i*.014)/1.12);
     l.to.sent++;l.to.near+=ease((e-.55)/.42);
@@ -314,7 +325,7 @@ function frame(now){
     else if((rest-=dt)<0){spark={n:spokes[turn++*3%4],t:0}}
   }
   if(!on)intro();
-  else{cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.font="bold 15px 'Courier New',monospace";cx.fillText('jo',N.jo.x+nameX(),N.jo.y+34*S)}
+  else{cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.font="bold 15px 'Courier New',monospace";cx.fillText('jo',N.jo.x+N.jo.name,N.jo.y+34*S)}
   if(on>0){
     cx.globalAlpha=on;for(const n of all)if(!n.gone)ball(n.x,n.y,n.r*S*(1+.28*n.bump+(n===held||n.el&&n.el.matches(':hover,:focus-visible')?.25:0)),n.col);
     // the cursor reaches for whatever is close, as in the library
@@ -347,6 +358,7 @@ hub.addEventListener('pointerdown',e=>{
 function drop(e){
   if(!held)return;
   const n=held,tap=grab.far<7&&e.type==='pointerup';held=null;
+  if(!tap&&n!==N.jo&&grab.far>=7){const still=performance.now()-grab.at>90,c=v=>Math.max(-70,Math.min(70,still?0:v*.12));keep(n,n.x+c(n.vx),n.y+c(n.vy))}
   const cap=1400,v=Math.hypot(n.vx,n.vy);if(performance.now()-grab.at>90)n.vx=n.vy=0;else if(v>cap){n.vx*=cap/v;n.vy*=cap/v}
   if(e.pointerType!=='mouse')mx=-999;
   if(tap&&n.href&&!(e.metaKey||e.ctrlKey||e.shiftKey))go(n);

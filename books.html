@@ -327,6 +327,23 @@ function spaceOut(){ // no two resting places may touch
     if(g>0){a.ox-=dx/d*g;a.oy-=dy/d*g;b.ox+=dx/d*g;b.oy+=dy/d*g;}
   }
 }
+// a dot stays where it is left; a category takes its books along. Only the middle goes back.
+function letGo(){
+  const n=held;held=null;
+  if(!n||n.isCenter)return;
+  const still=performance.now()-grip.at>90,c=v=>Math.max(-80,Math.min(80,still?0:v*.1)),z=homeZoom();
+  // never out of reach of the whole view
+  const w=Math.max(150,W/2/z-50),h=Math.max(150,H/2/z-60);
+  let x=Math.max(-w,Math.min(w,n.x+c(n.vx))),y=Math.max(-h,Math.min(h,n.y+c(n.vy)));
+  if(n.isCat){
+    for(let k=0;k<6;k++)for(const o of hubs)if(o!==n){const dx=x-o.hx,dy=y-o.hy,d=Math.hypot(dx,dy)||1;if(d<90){x=o.hx+(d>1?dx/d:1)*90;y=o.hy+(d>1?dy/d:0)*90;}}
+    n.hx=x;n.hy=y;
+  }else{
+    const home=catHome[n.book.cat],dx=x-home.hx,dy=y-home.hy,d=Math.hypot(dx,dy)||1,far=Math.max(1,24/d);
+    n.ox=dx*far;n.oy=dy*far;n.wx=n.wy=0;
+  }
+  spaceOut();
+}
 function swing(dt){
   const mid=centerNode,lead=held&&held.isBook?catHome[held.book.cat]:held;
   let aim=0;
@@ -345,7 +362,7 @@ function swing(dt){
     n.fx=(tx+fx(n,n===mid?3:5)-n.x)*k;n.fy=(ty+fy(n,n===mid?3:5)-n.y)*k;
   });
   catNodes.forEach((n,i)=>{ // elastic lines to the middle, and room between categories
-    const dx=n.x-mid.x,dy=n.y-mid.y,d=Math.hypot(dx,dy)||1,p=(d-CAT_R)*(d>CAT_R?30:6);
+    const dx=n.x-mid.x,dy=n.y-mid.y,d=Math.hypot(dx,dy)||1,len=Math.hypot(n.hx,n.hy),p=(d-len)*(d>len?30:6);
     n.fx-=dx/d*p;n.fy-=dy/d*p;mid.fx+=dx/d*p;mid.fy+=dy/d*p;
     for(let j=i+1;j<catNodes.length;j++){
       const b=catNodes[j],x=b.x-n.x,y=b.y-n.y,q=Math.hypot(x,y)||1;
@@ -723,7 +740,7 @@ gc.addEventListener('pointerdown',e=>{
   gc.setPointerCapture(e.pointerId);
   if(!pointers.size){moved=0;pinched=false;}
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pointers.size>1){pinched=true;grip=held=null;}
+  if(pointers.size>1){pinched=true;letGo();grip=null;}
   else if(!calm&&!opening.busy){
     const n=pick(e.clientX,e.clientY,e.pointerType==='mouse'?14:16);
     // with covers showing, a finger on a book moves the page, as there is little space between them
@@ -754,7 +771,7 @@ gc.addEventListener('pointermove',e=>{
 function lift(e){
   if(held){ // let go: it keeps some of its speed
     const v=Math.hypot(held.vx,held.vy);if(performance.now()-grip.at>90)held.vx=held.vy=0;else if(v>1400){held.vx*=1400/v;held.vy*=1400/v;}
-    held=null;
+    letGo();
   }
   grip=null;
   if(!pointers.delete(e.pointerId)||e.type==='pointercancel')return;
