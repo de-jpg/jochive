@@ -42,6 +42,7 @@ a{color:inherit;-webkit-tap-highlight-color:transparent}
 
 /* the dot that travels between pages */
 #dot{position:fixed;left:-20px;top:-20px;width:40px;height:40px;border-radius:50%;z-index:9;pointer-events:none;will-change:transform}
+#dot::before{content:'';position:absolute;inset:-200%;border-radius:50%;background:radial-gradient(closest-side,var(--c),color-mix(in srgb,var(--c) 56%,transparent) 25%,color-mix(in srgb,var(--c) 25%,transparent) 50%,color-mix(in srgb,var(--c) 6%,transparent) 75%,transparent);opacity:var(--glow,0)}
 
 /* work pages */
 #work{transition:opacity .55s ease .12s}
@@ -286,7 +287,7 @@ function intro(){
     const e=glide((T-FLY-.3-i*.05)/(LAND-FLY-.45));if(!e)return;
     const x=landed?o.x:mix(dot.x,o.x,e),y=landed?o.y:mix(dot.y,o.y,e);
     if(landed)string(o,.7);else line(dot,{x,y},o.col,.7);
-    ball(x,y,o.r*S*(mix(.3,1,e)+.16*Math.sin(Math.PI*e)),o.col);
+    const r=o.r*S*(mix(.3,1,e)+.16*Math.sin(Math.PI*e));glow(o.col,x,y,r*5,.25*e);ball(x,y,r,o.col);
   });
   cx.textAlign='center';cx.textBaseline='middle';
   const type=(ch,x,y,size,col,al,bold)=>{cx.globalAlpha=al;cx.fillStyle=col;cx.font=`${bold?'bold ':''}${size}px 'Courier New',monospace`;cx.fillText(ch,x,y)};
@@ -307,10 +308,20 @@ function intro(){
   // the rest of each word appears while its letters fly in, so it is whole when they land
   for(const o of spokes)for(const c of o.chars)c.style.opacity=flying.has(c)?0:o.near/o.sent||0;
   cx.globalAlpha=1;
-  const w=out((T-.05)/.25);if(w)ball(dot.x,dot.y,mix(Math.max(4.5,g*.17),jo.r*S,f)*w,'#fff');
+  const w=out((T-.05)/.25);if(w){const r=mix(Math.max(4.5,g*.17),jo.r*S,f)*w;glow('#fff',dot.x,dot.y,r*mix(5,4,f),.3);ball(dot.x,dot.y,r,'#fff')}
 }
 let last=0,running=false;
 function line(a,b,col,al){cx.strokeStyle=col;cx.globalAlpha=al;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke();cx.globalAlpha=1}
+// the same soft halo as in the library: one picture for each colour, five times as wide as its dot
+const glows={};
+function glow(col,x,y,r,al){
+  let c=glows[col];
+  if(!c){
+    c=glows[col]=document.createElement('canvas');c.width=c.height=128;
+    const g=c.getContext('2d'),f=g.createRadialGradient(64,64,0,64,64,64);f.addColorStop(0,col);f.addColorStop(1,'transparent');g.fillStyle=f;g.fillRect(0,0,128,128);
+  }
+  const was=cx.globalAlpha;cx.globalAlpha=was*al;cx.drawImage(c,x-r,y-r,r*2,r*2);cx.globalAlpha=was;
+}
 function ball(x,y,r,col){cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle=col;cx.fill()}
 function frame(now){
   if(hub.hidden){running=false;return}
@@ -329,7 +340,9 @@ function frame(now){
   if(!on)intro();
   else{cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.font="bold 15px 'Courier New',monospace";cx.fillText('jo',N.jo.x+N.jo.name,N.jo.y+34*S)}
   if(on>0){
-    cx.globalAlpha=on;for(const n of all)if(!n.gone)ball(n.x,n.y,n.r*S*(1+.28*n.bump+(n===held||n.el&&n.el.matches(':hover,:focus-visible')?.25:0)),n.col);
+    cx.globalAlpha=on;
+    for(const n of all)if(!n.gone){const lit=n===held||n.el&&n.el.matches(':hover,:focus-visible');glow(n.col,n.x,n.y,n.r*S*(n===N.jo?4:5),n===N.jo?.3:lit?.45:.25)}
+    for(const n of all)if(!n.gone)ball(n.x,n.y,n.r*S*(1+.28*n.bump+(n===held||n.el&&n.el.matches(':hover,:focus-visible')?.25:0)),n.col);
     // the cursor reaches for whatever is close, as in the library
     if(mx>0&&cam.z<1.05){cx.lineWidth=.6;const near=all.map(p=>({p,d:Math.hypot(p.x-mx,p.y-my)})).filter(o=>o.d<170).sort((a,b)=>a.d-b.d).slice(0,5);for(const o of near)line({x:mx,y:my},o.p,'#fff',on*.5*(1-o.d/170))}
     cx.globalAlpha=1;
@@ -373,17 +386,18 @@ const dot=$('dot'),SEED=16,middle=()=>({x:innerWidth/2,y:innerHeight/2,r:SEED});
 const smoothly=t=>t<.5?8*t**4:1-(-2*t+2)**4/2;
 let trip=0;
 function fly(n,from,to,ms,done){ // from is a place, to is a function, since the target may be moving
-  const id=++trip,t0=performance.now();dot.style.background=n.col;
+  const id=++trip,t0=performance.now();dot.style.background=n.col;dot.style.setProperty('--c',n.col);
   const go=now=>{
     if(id!==trip)return;
     const t=Math.max(0,Math.min(1,(now-t0)/ms)),e=smoothly(t),b=to(),r=mix(from.r,b.r,e)+Math.sin(Math.PI*t)*4;
     n.at={x:mix(from.x,b.x,e),y:mix(from.y,b.y,e)};
+    dot.style.setProperty('--glow',.25*mix(from.glow||0,b.glow||0,e)); // it only glows as part of the network
     dot.style.transform=`translate(${n.at.x}px,${n.at.y}px) scale(${r/20})`;dot.hidden=false;
     if(t<1)requestAnimationFrame(go);else done();
   };
   go(t0);
 }
-const spot=n=>({x:n.x,y:n.y,r:n.r*S});
+const spot=n=>({x:n.x,y:n.y,r:n.r*S,glow:1});
 const link=k=>document.querySelector(`nav a[href="#${k}"]`);
 const marker=k=>{const r=link(k).querySelector('i').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2,r:r.width/2}};
 function settle(){trip++;dot.hidden=true;all.forEach(n=>{n.gone=false;n.at=null});document.querySelectorAll('nav .wait').forEach(a=>a.classList.remove('wait'))}
