@@ -28,7 +28,7 @@ a{color:inherit;-webkit-tap-highlight-color:transparent}
 #hub{position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;opacity:1;transition:opacity .4s ease;z-index:2}
 #hub.leaving{opacity:0;pointer-events:none}
 #net{position:absolute;inset:0;width:100%;height:100%}
-.node{position:absolute;left:0;top:0;will-change:transform;text-decoration:none;color:#fff;white-space:nowrap;text-align:center;font-size:18px;opacity:0;transition:opacity .6s}
+.node{position:absolute;left:0;top:0;will-change:transform;text-decoration:none;color:#fff;white-space:nowrap;text-align:center;font-size:14px;opacity:0;transition:opacity .6s}
 .ready .node{opacity:1}
 .node i{font-style:normal}
 /* during the intro the words fill up letter by letter */
@@ -115,7 +115,7 @@ const N={
   jo:{r:15,col:'#fff',wide:[0,0],tall:[0,0]},
   drawings:{r:13,col:'#ff4455',href:'#drawings',wide:[-215,-150],tall:[-92,-196]},
   models:{r:13,col:'#ffcc22',href:'#models',wide:[250,-112],tall:[104,-112]},
-  concepts:{r:13,col:'#44dd88',href:'#concepts',wide:[196,158],tall:[84,186]},
+  concepts:{r:13,col:'#cc44ff',href:'#concepts',wide:[196,158],tall:[84,186]},
   books:{r:13,col:'#4488ff',href:'books.html',wide:[-262,104],tall:[-104,116]}
 };
 const all=Object.values(N),spokes=all.filter(n=>n.href);
@@ -136,7 +136,7 @@ function nameX(){
 function size(){
   const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;tall=W<H*1.05;
   cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);
-  S=Math.min(tall?Math.min(W/350,H/620):Math.min(W/760,H/520),1.3);
+  S=Math.min(tall?Math.min(W/350,H/620):Math.min(W/760,H/520),1.3)*.74;
   for(const n of all){
     const p=tall?n.tall:n.wide;n.up=p[1]<0;n.hx=W/2+p[0]*S;n.hy=H/2+p[1]*S-16;
     n.x=n.hx;n.y=n.hy;n.vx=n.vy=0;
@@ -236,7 +236,7 @@ for(const[i,k,c]of[[2,'books',4],[3,'drawings',4],[4,'drawings',2],[7,'concepts'
   Object.assign(letters.find(l=>l.i===i),{to:N[k],el:N[k].chars[c]});
 let path=[];
 function setName(){ // one line on a wide screen, three on a tall one
-  const gap=tall?Math.min((W-56)/5.6,38):Math.min((W-90)/19.6,30);
+  const gap=tall?Math.min((W-56)/5.6,28):Math.min((W-90)/19.6,22);
   let row=0,col=0;
   for(const[i,ch]of[...NAME].entries()){
     if(ch===' '&&tall){row++;col=0;continue}
@@ -249,11 +249,9 @@ function setName(){ // one line on a wide screen, three on a tall one
   let at=0;path=letters.map((l,i)=>{if(i)at+=l.y===letters[i-1].y?Math.max(1,(l.x-letters[i-1].x)/gap*.8):3.8;l.at=at;return{x:l.x,y:l.y,t:at}});
   const a=path[0],z=path.at(-1);path.unshift({x:a.x-gap,y:a.y,t:-1});path.push({x:z.x+gap*.85,y:z.y,t:at+1});path.v=gap;
   // where each letter sits in its word, measured from the dot
-  cx.font="18px 'Courier New',monospace";cx.textBaseline='middle';const up=cx.measureText('x').fontBoundingBoxAscent;
+  cx.font="14px 'Courier New',monospace";cx.textBaseline='middle';const up=cx.measureText('x').fontBoundingBoxAscent;
   for(const l of letters)if(l.to){const r=l.el.getBoundingClientRect();l.ox=r.x+r.width/2-l.to.x;l.oy=r.y+up-l.to.y}
 }
-const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
-const blend=(a,b,t)=>{a=rgb(a);b=rgb(b);return`rgb(${a.map((v,i)=>Math.round(mix(v,b[i],t)))})`};
 const out=t=>1-(1-Math.max(0,Math.min(1,t)))**3;
 let sent=false,filling=true;
 const flying=new Set(letters.map(l=>l.el)); // these arrive by air
@@ -285,13 +283,13 @@ function intro(){
   letters.forEach((l,i)=>{
     const shown=ease((pen-l.at-.3+Math.max(0,since)*9)/2.4);if(!shown)return;
     const y=l.y+(1-shown)*g*.16;
-    if(i<2){melt(l,mix(l.x,jo.x+nameX()+(i-.5)*11.5,f),mix(y,jo.y+34*S,f),mix(g,19,f),blend('#dc3232','#ff5a5a',f),shown,ease((f-.4)/.45),true);return}
-    if(!l.to){const e=glide((T-FLY)/.75);if(e<1)type(l.ch,mix(l.x,dot.x,e),mix(y,dot.y,e),Math.max(1,g*(1-e)),'#dc3232',shown*(1-e*e),true);return}
+    if(i<2){melt(l,mix(l.x,jo.x+nameX()+(i-.5)*9,f),mix(y,jo.y+34*S,f),mix(g,15,f),'#fff',shown,ease((f-.4)/.45),true);return}
+    if(!l.to){const e=glide((T-FLY)/.75);if(e<1)type(l.ch,mix(l.x,dot.x,e),mix(y,dot.y,e),Math.max(1,g*(1-e)),'#fff',shown*(1-e*e),true);return}
     const e=glide((T-FLY-.02-i*.014)/1.12);
     l.to.sent++;l.to.near+=ease((e-.55)/.42);
     if(e>=1){l.el.classList.add('in');return}
     const tx=l.to.x+l.ox,ty=l.to.y+l.oy,v=1-e,cxp=mix(l.x,tx,.35),cyp=mix(l.y,ty,.75);
-    melt(l,v*v*l.x+2*v*e*cxp+e*e*tx,v*v*y+2*v*e*cyp+e*e*ty,mix(g,18,e),blend('#dc3232','#ffffff',e),shown,ease((e-.3)/.5),false);
+    melt(l,v*v*l.x+2*v*e*cxp+e*e*tx,v*v*y+2*v*e*cyp+e*e*ty,mix(g,14,e),'#fff',shown,ease((e-.3)/.5),false);
   });
   // the rest of each word appears while its letters fly in, so it is whole when they land
   for(const o of spokes)for(const c of o.chars)c.style.opacity=flying.has(c)?0:o.near/o.sent||0;
@@ -316,7 +314,7 @@ function frame(now){
     else if((rest-=dt)<0){spark={n:spokes[turn++*3%4],t:0}}
   }
   if(!on)intro();
-  else{cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#ff5a5a';cx.font="bold 19px 'Courier New',monospace";cx.fillText('jo',N.jo.x+nameX(),N.jo.y+34*S)}
+  else{cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.font="bold 15px 'Courier New',monospace";cx.fillText('jo',N.jo.x+nameX(),N.jo.y+34*S)}
   if(on>0){
     cx.globalAlpha=on;for(const n of all)if(!n.gone)ball(n.x,n.y,n.r*S*(1+.28*n.bump+(n===held||n.el&&n.el.matches(':hover,:focus-visible')?.25:0)),n.col);
     // the cursor reaches for whatever is close, as in the library
