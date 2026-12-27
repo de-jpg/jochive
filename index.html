@@ -148,7 +148,7 @@ function place(){const c=cam,z=c.z;for(const n of spokes)n.el.style.transform=`t
 
 // ── MOVEMENT ──
 // Every dot is a weight on a soft spring to its home. The lines are elastic: stretch one
-// and it drags jo along, who drags the rest. Dots push each other aside, and a dot that is
+// and it drags jo along, who drags the rest. Dots are solid and bounce off each other, and a dot that is
 // swept past the others stirs them. Swing one around jo and the whole thing turns with it,
 // like a hanging mobile. Little friction, so it all swings before it settles.
 let held=null,grab=null,clock=0,turned=0,spin=0;
@@ -173,14 +173,10 @@ function step(dt){
     const dx=n.x-jo.x,dy=n.y-jo.y,d=Math.hypot(dx,dy)||1,len=Math.hypot(n.hx-jo.hx,n.hy-jo.hy),p=(d-len)*(d>len?34:6);
     n.fx-=dx/d*p;n.fy-=dy/d*p;jo.fx+=dx/d*p;jo.fy+=dy/d*p;
   }
-  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){ // room between dots
-    const a=all[i],b=all[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,room=150*S;
-    if(d<room){const p=(1-d/room)**2*5200*S;a.fx-=dx/d*p;a.fy-=dy/d*p;b.fx+=dx/d*p;b.fy+=dy/d*p}
-  }
   const f=Math.exp(-1.9*dt);
   for(const n of all){
     if(n===held)continue;
-    if(held){const d=Math.hypot(n.x-held.x,n.y-held.y),near=Math.max(0,1-d/(330*S));n.fx+=held.vx*near*near*7;n.fy+=held.vy*near*near*7}
+    if(held){const d=Math.hypot(n.x-held.x,n.y-held.y),near=Math.max(0,1-d/(330*S));n.fx+=held.vx*near*near*3;n.fy+=held.vy*near*near*3}
     const m=heavy.get(n);
     n.vx=(n.vx+n.fx/m*dt)*f;n.vy=(n.vy+n.fy/m*dt)*f;n.x+=n.vx*dt;n.y+=n.vy*dt;
     // soft walls, with room for the words
@@ -188,6 +184,14 @@ function step(dt){
     if(n.x<sx){n.x=sx;n.vx=Math.abs(n.vx)*.5}else if(n.x>W-sx){n.x=W-sx;n.vx=-Math.abs(n.vx)*.5}
     if(n.y<top){n.y=top;n.vy=Math.abs(n.vy)*.5}else if(n.y>low){n.y=low;n.vy=-Math.abs(n.vy)*.5}
   }
+  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){ // bounce
+    const a=all[i],b=all[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,gap=(a.r+b.r)*S+3-d;
+    if(gap<=0)continue;
+    const x=dx/d,y=dy/d,wa=a===held?0:1/heavy.get(a),wb=b===held?0:1/heavy.get(b),w=wa+wb,v=(b.vx-a.vx)*x+(b.vy-a.vy)*y;
+    a.x-=x*gap*wa/w;a.y-=y*gap*wa/w;b.x+=x*gap*wb/w;b.y+=y*gap*wb/w;
+    if(v<0){const p=-(1.92*v)/w;a.vx-=x*p*wa;a.vy-=y*p*wa;b.vx+=x*p*wb;b.vy+=y*p*wb;const hit=Math.min(1,-v/350);a.bump=Math.max(a.bump,hit);b.bump=Math.max(b.bump,hit)}
+  }
+  jo.bump*=Math.exp(-4*dt);
   if(held){const q=Math.exp(-9*dt);held.vx*=q;held.vy*=q} // holding still stops the stirring
   for(const n of spokes){
     const m=n.m,f=Math.exp(-2*dt);

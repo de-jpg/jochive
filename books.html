@@ -267,6 +267,7 @@ function wake(){
   hubs.forEach(n=>{n.vx=n.vy=0;});
   catNodes.forEach(c=>{c.mid={x:(c.x+centerNode.x)/2,y:(c.y+centerNode.y)/2,vx:0,vy:0};});
   bookNodes.forEach((n,i)=>{const c=catHome[n.book.cat];n.ox=n.x-c.x;n.oy=n.y-c.y;n.k=16+(i*7%11)*2.4;n.vx=n.vy=0;});
+  spaceOut();
 }
 function rearrange(cat){ // find the new places for one category; the dots then glide to them
   const c=catHome[cat],now=[...hubs,...bookNodes].map(n=>[n,n.x,n.y,n.vx,n.vy]);
@@ -286,6 +287,43 @@ function panned(dx,dy){ // the view moved: every dot stays behind a little, some
     const room=Math.max(0,1-Math.hypot(n.x-ax,n.y-ay)/most),k=n.lag*room,l=Math.min(1,most*.6/(Math.hypot(dx,dy)*k+.01));
     n.x-=dx*k*l;n.y-=dy*k*l;
   });
+}
+// Dots are solid. Two that meet bounce off each other, the lighter one further.
+const solid=n=>.8+(n.isBook?4*Math.max(.8,Math.min(zoom*1.1,2)):n.isCat?10*Math.max(.75,Math.min(zoom,1.5)):12*Math.max(.8,Math.min(zoom,1.5)))/zoom, // as big as drawn
+  weight=n=>n===held?0:n.isBook?1:.22/n.mass;
+let crowd=null,crowdOf=null,nextMeet=0;
+function meet(t){ // left alone, now and then a book wanders into its neighbour
+  if(!nextMeet)nextMeet=t+4;
+  if(t<nextMeet||held||!crowd)return;
+  nextMeet=t+.5+Math.random()*1.1;
+  const books=crowd.filter(n=>n.isBook),a=books[Math.floor(Math.random()*books.length)];let b=null,near=48;
+  books.forEach(n=>{const d=Math.hypot(n.x-a.x,n.y-a.y);if(n!==a&&d<near){near=d;b=n;}});
+  if(!b||a===hoveredBook)return;
+  const v=60+(near-2*solid(a))*7.5;a.vx+=(b.x-a.x)/near*v;a.vy+=(b.y-a.y)/near*v;
+}
+function collide(dt){
+  if(crowdOf!==focusedCat||!crowd){crowdOf=focusedCat;crowd=focusedCat?[catHome[focusedCat],...bookNodes.filter(n=>n.book.cat===focusedCat)]:[...hubs,...bookNodes];}
+  const list=crowd,q=Math.exp(-5*dt),book=solid(bookNodes[0]);
+  for(let i=0;i<list.length;i++){
+    const a=list[i],ra=a.isBook?book:solid(a);a.hit=(a.hit||0)*q;
+    for(let j=i+1;j<list.length;j++){
+      const b=list[j],r=ra+(b.isBook?book:solid(b)),dx=b.x-a.x;if(dx>r||dx<-r)continue;
+      const dy=b.y-a.y;if(dy>r||dy<-r)continue;
+      const d=Math.hypot(dx,dy)||1,gap=r-d;if(gap<=0)continue;
+      const x=dx/d,y=dy/d,wa=weight(a),wb=weight(b),w=wa+wb,v=(b.vx-a.vx)*x+(b.vy-a.vy)*y,g=gap*.6/w;
+      a.x-=x*g*wa;a.y-=y*g*wa;b.x+=x*g*wb;b.y+=y*g*wb;
+      if(v<0){
+        const p=-(v<-14?1.9:1)*v/w;a.vx-=x*p*wa;a.vy-=y*p*wa;b.vx+=x*p*wb;b.vy+=y*p*wb;
+        if(v<-14){const h=Math.min(1,.25-v/420);a.hit=Math.max(a.hit||0,h);b.hit=Math.max(b.hit||0,h);}
+      }
+    }
+  }
+}
+function spaceOut(){ // no two resting places may touch
+  for(let k=0;k<12;k++)for(let i=0;i<bookNodes.length;i++)for(let j=i+1;j<bookNodes.length;j++){
+    const a=bookNodes[i],b=bookNodes[j],p=catHome[a.book.cat],q=catHome[b.book.cat],dx=q.hx+b.ox-p.hx-a.ox,dy=q.hy+b.oy-p.hy-a.oy,d=Math.hypot(dx,dy)||1,g=(19-d)/2;
+    if(g>0){a.ox-=dx/d*g;a.oy-=dy/d*g;b.ox+=dx/d*g;b.oy+=dy/d*g;}
+  }
 }
 function swing(dt){
   const mid=centerNode,lead=held&&held.isBook?catHome[held.book.cat]:held;
@@ -309,7 +347,7 @@ function swing(dt){
     n.fx-=dx/d*p;n.fy-=dy/d*p;mid.fx+=dx/d*p;mid.fy+=dy/d*p;
     for(let j=i+1;j<catNodes.length;j++){
       const b=catNodes[j],x=b.x-n.x,y=b.y-n.y,q=Math.hypot(x,y)||1;
-      if(q<150){const p=(1-q/150)**2*5000;n.fx-=x/q*p;n.fy-=y/q*p;b.fx+=x/q*p;b.fy+=y/q*p;}
+      if(q<100){const p=(1-q/100)**2*3500;n.fx-=x/q*p;n.fy-=y/q*p;b.fx+=x/q*p;b.fy+=y/q*p;}
     }
   });
   if(held&&held.isBook){ // a held book tugs its category along
@@ -317,13 +355,11 @@ function swing(dt){
     if(d>len){c.fx+=dx/d*(d-len)*34;c.fy+=dy/d*(d-len)*34;}
   }
   let fastest=Math.abs(spin)*200;
-  const push=held?(held.isBook?52:74):0;
   const move=(n,m,f)=>{
     if(n===held)return;
     if(held){
       const x=n.x-held.x,y=n.y-held.y,d=Math.hypot(x,y)||1,near=Math.max(0,1-d/260);
-      n.fx+=held.vx*near*near*6;n.fy+=held.vy*near*near*6;
-      if(n.isBook&&d<push&&!(held.isCat&&n.book.cat===held.cat)){const p=(1-d/push)*2600;n.fx+=x/d*p;n.fy+=y/d*p;}
+      n.fx+=held.vx*near*near*2.5;n.fy+=held.vy*near*near*2.5;
     }
     n.vx=(n.vx+n.fx/m*dt)*f;n.vy=(n.vy+n.fy/m*dt)*f;n.x+=n.vx*dt;n.y+=n.vy*dt;
     fastest=Math.max(fastest,Math.abs(n.vx),Math.abs(n.vy),(Math.abs(n.fx)+Math.abs(n.fy))*.1);
@@ -334,6 +370,7 @@ function swing(dt){
     n.fx=(c.x+n.ox*co-n.oy*si+fx(n,5)-n.x)*n.k;n.fy=(c.y+n.ox*si+n.oy*co+fy(n,5)-n.y)*n.k;
     move(n,1,fb);
   });
+  collide(dt);
   catNodes.forEach(c=>{ // the middle of each line lags behind, so it bends
     const m=c.mid,q=Math.exp(-2.4*dt);
     m.vx=(m.vx+((c.x+mid.x)/2-m.x)*230*dt)*q;m.vy=(m.vy+((c.y+mid.y)/2-m.y)*230*dt)*q;m.x+=m.vx*dt;m.y+=m.vy*dt;
@@ -471,7 +508,7 @@ function drawGraph(){
     const col=CAT_COLORS[bn.book.cat];
     const isHov=hoveredBook===bn,isSel=selectedBook===bn;
     const isConn=!isHov&&connected.has(bn);
-    let r=(isSel?7:isHov?6.5:isConn?5:4)*Math.max(0.8,Math.min(zoom*1.1,2));
+    let r=(isSel?7:isHov?6.5:isConn?5:4)*Math.max(0.8,Math.min(zoom*1.1,2))*(1+.55*(bn.hit||0));
     const al=isHov||isSel?1:isConn?0.9:(hoveredBook?0.3:0.9);
     if(isHov||isSel||isConn){
       glow(col,s.x,s.y,r*5,isHov||isSel?0.45:0.2);
@@ -508,7 +545,7 @@ function drawGraph(){
     const s=w2s(cn.x,cn.y);
     const col=CAT_COLORS[cn.cat];
     const isHov=hoveredCat===cn.id,isFoc=focusedCat===cn.cat;
-    const r=(isFoc?14:isHov?13:10)*Math.max(0.75,Math.min(zoom,1.5));
+    const r=(isFoc?14:isHov?13:10)*Math.max(0.75,Math.min(zoom,1.5))*(1+.25*(cn.hit||0));
     glow(col,s.x,s.y,r*5,isHov||isFoc?0.45:0.25);
     gx.fillStyle=col;gx.beginPath();gx.arc(s.x,s.y,r,0,Math.PI*2);gx.fill();
     // Label
@@ -521,7 +558,7 @@ function drawGraph(){
   // ── CENTER NODE ──
   if(!focusedCat){
     const sc=w2s(centerNode.x,centerNode.y);
-    const r=12*Math.max(0.8,Math.min(zoom,1.5));
+    const r=12*Math.max(0.8,Math.min(zoom,1.5))*(1+.25*(centerNode.hit||0));
     glow('#ffffff',sc.x,sc.y,r*4,0.3);
     gx.fillStyle='rgba(255,255,255,0.85)';
     gx.beginPath();gx.arc(sc.x,sc.y,r,0,Math.PI*2);gx.fill();
@@ -599,7 +636,7 @@ function loop(){
     was=[camX,camY,zoom];
     // slow drifting needs fewer pictures: at most 60 a second, and 30 on a slow device
     if(!still||gone>=(pace>21?30:12)){
-      swung=now;speed=0;for(let i=0;i<3;i++)speed=swing(Math.min(.04,gone/1000)/3);stale=true;
+      swung=now;speed=0;meet(now/1000);for(let i=0;i<3;i++)speed=swing(Math.min(.04,gone/1000)/3);stale=true;
     }
   }else swung=performance.now();
   const view=[camX,camY,zoom,spread,hoveredBook&&hoveredBook.id,hoveredCat,selectedBook&&selectedBook.id,focusedCat].join();
