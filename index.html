@@ -188,7 +188,8 @@ let spark=null,rest=1.2,turn=0;
 // into the books dot, and only the J and the O stay, to become the centre.
 const NAME='JOSIAH PRINCE GOMEZ';let T=calm?99:0,seen=false;
 try{seen=sessionStorage.jochive==='1';sessionStorage.jochive='1'}catch{}
-if(seen)T=99;
+// plays on a first visit and on every reload, but not on the way back from the library
+if(seen&&performance.getEntriesByType('navigation')[0]?.type!=='reload')T=99;
 const rnd=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
 const letters=BOOKS.map((b,i)=>({ch:(b.title.match(/[A-Za-z0-9]/)||['J'])[0].toUpperCase(),u:(i%12+.15+rnd(i)*.7)/12,v:(Math.floor(i/12)+.15+rnd(i+500)*.7)/11,born:(i*0.37)%0.6}));
 const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
