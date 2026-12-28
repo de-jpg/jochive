@@ -437,7 +437,7 @@ function arrive(n,from){ // back into the network
 let going=false;
 const plainCut=el('style',null,'@view-transition{navigation:none}'); // the dot is the transition
 // Fetch the library once this page is quiet, so tapping books does not wait for the network
-addEventListener('load',()=>setTimeout(()=>['books.html','books.js?v=272c983f'].forEach(f=>fetch(f).catch(()=>{})),1200));
+addEventListener('load',()=>setTimeout(()=>['books.html','books.js?v=95262063'].forEach(f=>fetch(f).catch(()=>{})),1200));
 function go(n){
   if(going)return;
   if(calm||n!==N.books){chosen=n;location.href=n.href||'#jo';return}
