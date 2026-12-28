@@ -45,6 +45,13 @@ a{color:inherit;-webkit-tap-highlight-color:transparent}
 #dot{position:fixed;left:-20px;top:-20px;width:40px;height:40px;border-radius:50%;z-index:9;pointer-events:none;will-change:transform}
 #dot::before{content:'';position:absolute;inset:-200%;border-radius:50%;background:radial-gradient(closest-side,var(--c),color-mix(in srgb,var(--c) 56%,transparent) 25%,color-mix(in srgb,var(--c) 25%,transparent) 50%,color-mix(in srgb,var(--c) 6%,transparent) 75%,transparent);opacity:var(--glow,0)}
 
+/* the cursor is a white dot, as in the library */
+#cursor{position:fixed;left:-5.75px;top:-5.75px;width:11.5px;height:11.5px;border-radius:50%;background:rgba(255,255,255,.9);border:1.75px solid rgba(0,0,0,.8);background-clip:padding-box;z-index:800;pointer-events:none;will-change:transform;view-transition-name:cursor}
+@media(hover:hover) and (pointer:fine){*{cursor:none!important}}
+::view-transition-group(cursor){z-index:15;animation:none}
+::view-transition-old(cursor){display:none}
+::view-transition-new(cursor){animation:none}
+
 /* work pages */
 #work{transition:opacity .55s ease .12s}
 #work.off{opacity:0;transition:opacity .3s ease}
@@ -99,6 +106,7 @@ figcaption{padding-top:10px;color:rgba(255,255,255,.7)}
   <canvas id="net" aria-hidden="true"></canvas>
 </main>
 <div id="dot" hidden></div>
+<div id="cursor" hidden></div>
 <div id="work" hidden>
   <header><a class="home" href="#">jochive</a><nav aria-label="jochive"><a href="#jo">jo</a><a href="#drawings">drawings</a><a href="#models">models</a><a href="#concepts">concepts</a><a href="books.html">books</a></nav></header>
   <main id="page"></main>
@@ -383,6 +391,15 @@ function drop(e){
   if(tap&&!(e.metaKey||e.ctrlKey||e.shiftKey))go(n);
 }
 hub.addEventListener('pointerup',drop);hub.addEventListener('pointercancel',drop);
+// ── CURSOR ──
+const cursor=$('cursor');let at=null;
+function point(x,y){at=[x,y];cursor.style.transform=`translate(${x}px,${y}px)`;cursor.hidden=false}
+addEventListener('pointermove',e=>{if(e.pointerType==='mouse')point(e.clientX,e.clientY)});
+addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')cursor.hidden=true});
+document.documentElement.addEventListener('mouseleave',()=>{cursor.hidden=true;at=null});
+// Between pages the browser says nothing until the mouse moves, so its place is passed on
+addEventListener('pagehide',()=>{try{at?sessionStorage.mouse=at.join():delete sessionStorage.mouse}catch{}});
+try{const m=sessionStorage.mouse;delete sessionStorage.mouse;if(m&&matchMedia('(hover:hover) and (pointer:fine)').matches)point(...m.split(',').map(Number))}catch{}
 // ── TRAVEL ──
 // The chosen dot leaves the network and becomes the marker in the next page's
 // menu, or, for books, the seed that the library grows from. It flies back on return.

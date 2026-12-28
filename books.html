@@ -609,6 +609,9 @@ function drawGraph(){
 let mouseX=W/2,mouseY=H/2;
 let mouseOn=false; // true only for a real mouse, never for touch
 window.addEventListener('pointermove',e=>{mouseOn=e.pointerType==='mouse'&&matchMedia('(any-hover:hover)').matches;mouseX=e.clientX;mouseY=e.clientY;});
+// coming from the front page, the cursor carries on from where it was, and the same on the way back
+try{const m=sessionStorage.mouse;delete sessionStorage.mouse;if(m&&matchMedia('(hover:hover) and (pointer:fine)').matches){[mouseX,mouseY]=m.split(',').map(Number);mouseOn=true;}}catch{}
+window.addEventListener('pagehide',()=>{try{if(mouseOn)sessionStorage.mouse=mouseX+','+mouseY;}catch{}});
 
 let cursorDrawn=false;
 function drawCursor(){
