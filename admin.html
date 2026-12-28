@@ -47,7 +47,7 @@ form label{display:block;margin-top:16px;}
 </style>
 </head>
 <body>
-<script src="grain.js"></script>
+<script src="grain.js?v=5f5ed325"></script>
 <main>
   <header><a href="books.html">← back to the library</a><button class="link" id="signOut" hidden>sign out</button></header>
   <div id="err" role="alert"></div>
@@ -74,9 +74,9 @@ form label{display:block;margin-top:16px;}
     </section>
   </div>
 </main>
-<script src="books.js"></script>
+<script src="books.js?v=272c983f"></script>
 <script type="module">
-import {app,db} from './firebase.js';
+import {app,db} from './firebase.js?v=a8bfffac';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {collection,doc,getDocs,writeBatch,Timestamp,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
 

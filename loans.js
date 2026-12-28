@@ -1,5 +1,5 @@
 // The loan list in Firebase. The library loads this after it is on screen.
-import {db} from './firebase.js';
+import {db} from './firebase.js?v=a8bfffac';
 import {collection,getDocs,addDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js';
 export async function statuses(){
   const snap=await getDocs(collection(db,'status'));

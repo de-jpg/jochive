@@ -106,7 +106,7 @@ button.sr:hover{color:#fff;}
 </style>
 </head>
 <body>
-<script src="grain.js"></script>
+<script src="grain.js?v=5f5ed325"></script>
 <canvas id="gc"></canvas>
 <canvas id="uc"></canvas>
 <div id="seed" hidden></div>
@@ -155,7 +155,7 @@ button.sr:hover{color:#fff;}
   </form>
 </div>
 
-<script src="books.js"></script>
+<script src="books.js?v=272c983f"></script>
 <script>
 // ── CONFIG ──
 const EMAILJS_PUBLIC="6cQGiB6sXH0jf6gvc";
@@ -829,7 +829,7 @@ function getStatus(b){
 }
 // Loans and email come from other sites, so they load after the library is up
 let loansP=null,mailP=null;
-function loans(){return loansP??=import('./loans.js').catch(e=>{loansP=null;throw e;});}
+function loans(){return loansP??=import('./loans.js?v=0e3b9162').catch(e=>{loansP=null;throw e;});}
 function mail(){return mailP??=new Promise((ok,no)=>{
   const t=document.createElement('script');t.src='https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js';
   t.onload=()=>{emailjs.init({publicKey:EMAILJS_PUBLIC});ok(emailjs);};t.onerror=()=>{mailP=null;no(new Error('email did not load'));};
