@@ -101,7 +101,7 @@ figcaption{padding-top:10px;color:rgba(255,255,255,.7)}
 </style>
 </head>
 <body>
-<script src="depth.js?v=74fd3085"></script>
+<script src="depth.js?v=5e111e23"></script>
 <script src="grain.js?v=5f5ed325"></script>
 <main id="hub" aria-label="jochive">
   <canvas id="net" aria-hidden="true"></canvas>
@@ -121,17 +121,17 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const picture=(w,lazy)=>{const i=el('img');i.width=w.w;i.height=w.h;i.alt=w.alt;if(lazy)i.loading='lazy';i.className='pic wait';i.onload=i.onerror=()=>i.classList.remove('wait');i.src='work/'+w.file;if(i.complete)i.onload();return i};
 
 // ── FRONT PAGE ──
-// Positions are in units from the centre, for a wide screen and a tall one.
+// Places are [x,y,z] in units from the centre, for a wide screen and a tall one. z points away.
 const hub=$('hub'),cv=$('net'),cx=cv.getContext('2d');
 const N={
-  jo:{r:12.5,col:'#fff',wide:[0,0],tall:[0,0]},
-  drawings:{r:10.4,col:'#ff4455',href:'#drawings',wide:[-215,-150],tall:[-92,-196]},
-  models:{r:10.4,col:'#ffcc22',href:'#models',wide:[250,-112],tall:[104,-112]},
-  concepts:{r:10.4,col:'#cc44ff',href:'#concepts',wide:[196,158],tall:[84,186]},
-  books:{r:10.4,col:'#4488ff',href:'books.html',wide:[-262,104],tall:[-104,116]}
+  jo:{r:12.5,col:'#fff',wide:[0,0,0],tall:[0,0,0]},
+  drawings:{r:10.4,col:'#ff4455',href:'#drawings',wide:[-215,-150,150],tall:[-92,-196,85]},
+  models:{r:10.4,col:'#ffcc22',href:'#models',wide:[250,-112,-160],tall:[104,-112,-90]},
+  concepts:{r:10.4,col:'#cc44ff',href:'#concepts',wide:[196,158,130],tall:[84,186,80]},
+  books:{r:10.4,col:'#4488ff',href:'books.html',wide:[-262,104,-120],tall:[-104,116,-85]}
 };
 const all=Object.values(N),spokes=all.filter(n=>n.href);
-all.forEach((n,i)=>Object.assign(n,{vx:0,vy:0,ph:i*2.4,bump:0,m:{x:0,y:0,vx:0,vy:0}}));
+all.forEach((n,i)=>Object.assign(n,{ph:i*2.4,bump:0,k:1,p:[0,0,0],v:[0,0,0],f:[0,0,0],h:[0,0,0],away:[0,0,0],m:{x:0,y:0,vx:0,vy:0}}));
 // Choosing a dot pushes in a little; coming back pulls out
 let cam={z:1,to:1,n:N.jo};
 let W,H,S,tall,mx=-999,my=-999;
@@ -149,90 +149,77 @@ function nameX(){
   if(r-l<40)return Math.max(-26,Math.min(26,-l>r?r-22:l+22)); // no room between two lines: take the wider side
   return Math.max(-24,Math.min(24,Math.max(l+22,Math.min(0,r-22))));
 }
-// a dot stays where it is left: far enough from the others, and with its word on the screen
-function keep(n,x,y){
-  for(let k=0;k<6;k++)for(const o of all)if(o!==n){const dx=x-o.hx,dy=y-o.hy,d=Math.hypot(dx,dy)||1,room=(o===N.jo?78:84)*S;if(d<room){x=o.hx+(d>1?dx/d:1)*room;y=o.hy+(d>1?dy/d:0)*room}}
-  n.hx=Math.max(56,Math.min(W-56,x));n.hy=Math.max(66,Math.min(H-66,y));n.up=n.hy<N.jo.hy;
-  n.put={tall,x:(n.hx-W/2)/S,y:(n.hy-H/2+16)/S};n.sx=n.sy=0;n.left=true;
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),AXES=[0,1,2];
+// a place that stays on the screen all the way round
+function within(p){
+  const r=Math.hypot(p[0],p[2]),most=(W/2-60)/1.08,l=r>most?most/r:1,high=Math.max(90*S,(H/2-70)/1.1-Math.min(r,most)*.15);
+  return[p[0]*l,Math.max(-high,Math.min(high,p[1])),p[2]*l];
+}
+// a dot stays where it is left, far enough from the others
+function keep(n,p){
+  for(let k=0;k<6;k++)for(const o of all)if(o!==n){const d=dist(p,o.h)||1,room=(o===N.jo?78:84)*S;if(d<room)p=AXES.map(i=>o.h[i]+(p[i]-o.h[i])/d*room)}
+  n.h=within(p);n.put={tall,p:n.h.map(v=>v/S)};n.away=[0,0,0];n.left=true;
 }
 function size(){
   const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;tall=W<H*1.05;
   cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);
   S=Math.min(tall?Math.min(W/350,H/620):Math.min(W/760,H/520),1.3)*.74;
   for(const n of all){
-    const own=n.put&&n.put.tall===tall,p=own?[n.put.x,n.put.y]:tall?n.tall:n.wide;n.up=p[1]<0;n.side=n.up?1:0;n.hx=W/2+p[0]*S;n.hy=H/2+p[1]*S-16;
-    if(own){n.hx=Math.max(56,Math.min(W-56,n.hx));n.hy=Math.max(66,Math.min(H-66,n.hy))}
-    n.x=n.hx;n.y=n.hy;n.vx=n.vy=0;
+    const own=n.put&&n.put.tall===tall;n.h=(own?n.put.p:tall?n.tall:n.wide).map(v=>v*S);if(own)n.h=within(n.h);
+    n.p=[...n.h];n.v=[0,0,0];
   }
-  for(const n of spokes){n.m.x=(n.x+N.jo.x)/2;n.m.y=(n.y+N.jo.y)/2;n.m.vx=n.m.vy=0}
+  see();for(const n of spokes){n.side=(n.up=n.y<N.jo.y)?1:0;n.m.x=(n.x+N.jo.x)/2;n.m.y=(n.y+N.jo.y)/2;n.m.vx=n.m.vy=0}
   N.jo.name=nameX();place();setName();
 }
-// 3D trial: work out where every dot is seen, draw with those places, then put the real ones back
-const Z=new Map([[N.jo,0],[N.drawings,150],[N.models,-170],[N.concepts,120],[N.books,-130]]);
-function see(){
-  if(!DEPTH.on)return;
-  const ox=W/2,oy=H/2-16,t=clock;
-  for(const n of all){n.z=(Z.get(n)+22*Math.sin(t*.5+n.ph))*S;const s=DEPTH.see(n.x-ox,n.y-oy,n.z);n.real=[n.x,n.y];n.x=n.X=ox+s.x;n.y=n.Y=oy+s.y;n.k=s.k}
-  for(const n of spokes){const m=n.m,s=DEPTH.see(m.x-ox,m.y-oy,n.z/2);n.mid=[m.x,m.y];m.x=ox+s.x;m.y=oy+s.y}
-}
-function unsee(){if(!DEPTH.on)return;for(const n of all)[n.x,n.y]=n.real;for(const n of spokes)[n.m.x,n.m.y]=n.mid}
-function place(){const c=cam,z=c.z;me.style.transform=`translate(${c.n.x+(N.jo.x-c.n.x)*z}px,${c.n.y+(N.jo.y-c.n.y)*z}px)`;for(const n of spokes)n.el.style.transform=`translate(${c.n.x+(n.x-c.n.x)*z}px,${c.n.y+(n.y-c.n.y)*z+(1-2*n.side)*(n.r*S*z*(n.k||1)-2)}px) translate(-50%,${-100*n.side}%)`}
+// where each dot is seen on the screen, and how large (k)
+function see(){for(const n of all){const s=TURN.see(...n.p);n.x=W/2+s.x;n.y=H/2-16+s.y;n.z=s.z;n.k=s.k}}
+function place(){const c=cam,z=c.z;me.style.transform=`translate(${c.n.x+(N.jo.x-c.n.x)*z}px,${c.n.y+(N.jo.y-c.n.y)*z}px)`;for(const n of spokes)n.el.style.transform=`translate(${c.n.x+(n.x-c.n.x)*z}px,${c.n.y+(n.y-c.n.y)*z+(1-2*n.side)*(n.r*S*z*n.k**1.3-2)}px) translate(-50%,${-100*n.side}%)`}
 
 // ── MOVEMENT ──
 // Every dot is a weight on a soft spring to its home. The lines are elastic: stretch one
-// and it drags jo along, who drags the rest. Dots are solid and bounce off each other, and a dot that is
+// and it drags jo along, who drags the rest. Dots are solid, and a dot that is
 // swept past the others stirs them. It moves as if through water: it glides to a stop and never springs back.
-let held=null,grab=null,clock=0,turned=0,spin=0;
+let held=null,grab=null,hand=null,clock=0;
 const heavy=new Map([[N.jo,1.5],[N.drawings,1.15],[N.models,.8],[N.concepts,1],[N.books,1.3]]);
-// the others lean a little towards the way a dot is dragged, never more than a short step.
-// A dot that has just been let go does not lean: it stays exactly where it was left.
-const lean=(n,r)=>n.left?0:turned*Math.min(1,130*S/(r+1));
 function step(dt){
-  N.jo.name+=(nameX()-N.jo.name)*(1-Math.exp(-6*dt));
-  for(const n of spokes)n.side+=((n.up?1:0)-n.side)*(1-Math.exp(-7*dt)); // a word moves over when its dot is left on the other side of jo
-  clock+=dt;const jo=N.jo;
-  // how far the held dot has been swung around jo, followed with some weight
-  let aim=0;
-  if(held&&held!==jo){const x=held.x-jo.x,y=held.y-jo.y,a=held.hx-jo.hx,b=held.hy-jo.hy,far=Math.min(1,Math.hypot(x,y)/(110*S));aim=Math.atan2(a*y-b*x,a*x+b*y);if(Math.abs(aim)>2.4&&aim*turned<0)aim=-aim;aim=Math.max(-.3,Math.min(.3,aim*.3))*far}
-  spin+=((aim-turned)*18-spin*9)*dt;turned+=spin*dt;
-  if(!held&&Math.abs(turned)<.004)for(const n of spokes)n.left=false;
+  clock+=dt;const jo=N.jo,t=clock;
   for(const n of all){
-    const w=n===jo?7:15;
-    let ax=n.hx,ay=n.hy;const fade=Math.exp(-.55*dt);n.sx=(n.sx||0)*fade;n.sy=(n.sy||0)*fade;
-    if(n!==jo){const x=n.hx-jo.hx,y=n.hy-jo.hy,e=n.r*S+58,a=lean(n,Math.hypot(x,y)),co=Math.cos(a),si=Math.sin(a),go=n.left?0:.35;ax=Math.max(e,Math.min(W-e,jo.hx+(jo.x-jo.hx)*go+x*co-y*si));ay=Math.max(e,Math.min(H-e,jo.hy+(jo.y-jo.hy)*go+x*si+y*co))}
-    let tx=ax+n.sx+Math.sin(clock*.55+n.ph)*w*S+Math.sin(clock*.23+n.ph*2)*w*.6*S,ty=ay+n.sy+Math.cos(clock*.43+n.ph*1.7)*w*S;
-    if(mx>0&&!held){const dx=mx-n.x,dy=my-n.y,d=Math.hypot(dx,dy);if(d<190&&d>1){const k=(1-d/190)*26;tx+=dx/d*Math.min(k,d);ty+=dy/d*Math.min(k,d)}}
-    const k=held?(n===jo?6:16):n===jo?36:24; // homes let go a little while a dot is being dragged
-    n.fx=(tx-n.x)*k;n.fy=(ty-n.y)*k;
+    const w=(n===jo?5:11)*S,fade=Math.exp(-.55*dt),go=n===jo||n.left?0:.35,k=held?(n===jo?6:16):n===jo?36:24; // homes let go a little while a dot is being dragged
+    const drift=[Math.sin(t*.55+n.ph)+.6*Math.sin(t*.23+n.ph*2),Math.cos(t*.43+n.ph*1.7),Math.sin(t*.37+n.ph*1.3)];
+    let pull=[0,0,0];
+    if(mx>0&&!held&&!hand){const dx=mx-n.x,dy=my-n.y,d=Math.hypot(dx,dy);if(d<190&&d>1){const q=Math.min((1-d/190)*26,d)/d;pull=TURN.back(dx*q,dy*q,0)}}
+    for(const i of AXES){n.away[i]*=fade;n.f[i]=(n.h[i]+jo.p[i]*go+n.away[i]+drift[i]*w+pull[i]-n.p[i])*k}
   }
   for(const n of spokes){ // elastic lines
-    const dx=n.x-jo.x,dy=n.y-jo.y,d=Math.hypot(dx,dy)||1,len=Math.hypot(n.hx-jo.hx,n.hy-jo.hy),p=(d-len)*(d>len?9:4);
-    n.fx-=dx/d*p;n.fy-=dy/d*p;jo.fx+=dx/d*p;jo.fy+=dy/d*p;
+    const d=dist(n.p,jo.p)||1,len=dist(n.h,jo.h),q=(d-len)*(d>len?9:4)/d;
+    for(const i of AXES){const v=(n.p[i]-jo.p[i])*q;n.f[i]-=v;jo.f[i]+=v}
   }
   const f=Math.exp(-9*dt);
   for(const n of all){
     if(n===held)continue;
-    if(held){const d=Math.hypot(n.x-held.x,n.y-held.y),near=Math.max(0,1-d/(330*S));n.fx+=held.vx*near*near*3;n.fy+=held.vy*near*near*3}
-    const m=heavy.get(n);
-    n.vx=(n.vx+n.fx/m*dt)*f;n.vy=(n.vy+n.fy/m*dt)*f;n.x+=n.vx*dt;n.y+=n.vy*dt;
-    // soft walls, with room for the words
-    const e=n.r*S+10,sx=n===jo?e:50,top=n.up&&n!==jo?e+44:e,low=H-(n.up&&n!==jo?e:e+44);
-    if(n.x<sx){n.x=sx;n.vx=Math.abs(n.vx)*.5}else if(n.x>W-sx){n.x=W-sx;n.vx=-Math.abs(n.vx)*.5}
-    if(n.y<top){n.y=top;n.vy=Math.abs(n.vy)*.5}else if(n.y>low){n.y=low;n.vy=-Math.abs(n.vy)*.5}
+    const stir=held?Math.max(0,1-dist(n.p,held.p)/(330*S))**2*3:0,m=heavy.get(n);
+    for(const i of AXES){n.v[i]=(n.v[i]+(n.f[i]+(held?held.v[i]*stir:0))/m*dt)*f;n.p[i]+=n.v[i]*dt}
   }
-  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){ // bounce
-    const a=all[i],b=all[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,gap=(a.r+b.r)*S+3-d;
+  for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){ // two that meet push each other away
+    const a=all[i],b=all[j],d=dist(a.p,b.p)||1,gap=(a.r+b.r)*S+3-d;
     if(gap<=0)continue;
-    const x=dx/d,y=dy/d,wa=a===held?0:1/heavy.get(a),wb=b===held?0:1/heavy.get(b),w=wa+wb,v=(b.vx-a.vx)*x+(b.vy-a.vy)*y;
-    a.x-=x*gap*wa/w;a.y-=y*gap*wa/w;b.x+=x*gap*wb/w;b.y+=y*gap*wb/w;
-    if(v<0){const p=-v/w;a.vx-=x*p*wa;a.vy-=y*p*wa;b.vx+=x*p*wb;b.vy+=y*p*wb;
-      // carry on in the new direction for a while, then drift home
-      const go=Math.min(80,-v*.22)*S;if(a!==held){a.sx=(a.sx||0)-x*go*wa/w*1.4;a.sy=(a.sy||0)-y*go*wa/w*1.4}if(b!==held){b.sx=(b.sx||0)+x*go*wb/w*1.4;b.sy=(b.sy||0)+y*go*wb/w*1.4}}
+    const u=AXES.map(q=>(b.p[q]-a.p[q])/d),wa=a===held?0:1/heavy.get(a),wb=b===held?0:1/heavy.get(b),w=wa+wb,v=u.reduce((s,x,q)=>s+(b.v[q]-a.v[q])*x,0);
+    for(const q of AXES){
+      a.p[q]-=u[q]*gap*wa/w;b.p[q]+=u[q]*gap*wb/w;
+      if(v<0){a.v[q]+=u[q]*v/w*wa;b.v[q]-=u[q]*v/w*wb; // then carry on that way for a while, and drift home
+        const go=Math.min(80,-v*.22)*S*1.4/w;a.away[q]-=u[q]*go*wa;b.away[q]+=u[q]*go*wb}
+    }
   }
-  if(held){const q=Math.exp(-9*dt);held.vx*=q;held.vy*=q} // holding still stops the stirring
+  if(held){const q=Math.exp(-9*dt);held.v=held.v.map(v=>v*q)}else if(Math.hypot(...jo.p)<12*S)for(const n of spokes)n.left=false;
+}
+// what happens on the screen: words change sides, and the lines lag a little behind their dots
+function trail(dt){
+  const jo=N.jo;jo.name+=(nameX()-jo.name)*(1-Math.exp(-6*dt));
   for(const n of spokes){
+    if(Math.abs(n.y-jo.y)>14*S)n.up=n.y<jo.y;
+    n.side+=((n.up?1:0)-n.side)*(1-Math.exp(-5*dt));
     const m=n.m,f=Math.exp(-17*dt);
-    m.vx+=((n.x+jo.x)/2-m.x)*230*dt;m.vy+=((n.y+jo.y)/2-m.y)*230*dt;m.vx*=f;m.vy*=f;m.x+=m.vx*dt;m.y+=m.vy*dt;
+    m.vx=(m.vx+((n.x+jo.x)/2-m.x)*230*dt)*f;m.vy=(m.vy+((n.y+jo.y)/2-m.y)*230*dt)*f;m.x+=m.vx*dt;m.y+=m.vy*dt;
     n.bump*=Math.exp(-4*dt);
   }
 }
@@ -311,7 +298,7 @@ function intro(){
     const e=glide((T-FLY-.3-i*.05)/(LAND-FLY-.45));if(!e)return;
     const x=landed?o.x:mix(dot.x,o.x,e),y=landed?o.y:mix(dot.y,o.y,e);
     if(landed)string(o,1);else line(dot,{x,y},fade(o.col,dot,{x,y}),1);
-    const r=o.r*S*(mix(.3,1,e)+.16*Math.sin(Math.PI*e));glow(o.col,x,y,r*5,.25*e);ball(x,y,r,o.col);
+    const r=o.r*S*o.k**1.3*(mix(.3,1,e)+.16*Math.sin(Math.PI*e));glow(o.col,x,y,r*5,.25*e);ball(x,y,r,o.col);
   });
   cx.textAlign='center';cx.textBaseline='middle';
   const type=(ch,x,y,size,col,al,bold)=>{cx.globalAlpha=al;cx.fillStyle=col;cx.font=`${bold?'bold ':''}${size}px 'Courier New',monospace`;cx.fillText(ch,x,y)};
@@ -350,8 +337,12 @@ function ball(x,y,r,col){cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle=col;cx.fi
 function frame(now){
   if(hub.hidden){running=false;return}
   const dt=Math.min(.05,(now-last)/1000||0);last=now;T+=dt;
-  if(!calm&&T>LAND){for(let i=0;i<4;i++)step(dt/4);if(!DEPTH.on)place()}
-  const deep=DEPTH.on&&T>=END;if(deep){DEPTH.turn(dt,mx>0?mx/W*2-1:null,my/H*2-1,!!held);see();place()}
+  if(!calm&&T>LAND){
+    // it waits while a dot is held or about to be, so that a dot never slips away from the pointer
+    const near=mx>0&&all.some(n=>Math.hypot(n.x-mx,n.y-my)<46);
+    if(!hand)TURN.spin(dt,T>END?.1:0,!!held||near||hub.classList.contains('leaving'));
+    for(let i=0;i<4;i++)step(dt/4);see();for(let i=0;i<4;i++)trail(dt/4);place();
+  }
   cam.z+=(cam.to-cam.z)*(1-Math.exp(-(cam.to>1?7:5)*dt));
   const on=T>=END?1:0;
   cx.clearRect(0,0,W,H);cx.save();cx.textRendering='geometricPrecision'; // text moves by parts of a pixel
@@ -366,41 +357,44 @@ function frame(now){
   else{cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.font="14px 'Courier New',monospace";cx.fillText('jo',N.jo.x+N.jo.name,N.jo.y+34*S)}
   if(on>0){
     cx.globalAlpha=on;
-    for(const n of all)if(!n.gone){const lit=n===held||(n.el||n.me).matches(':hover,:focus-visible');glow(n.col,n.x,n.y,n.r*S*(n.k||1)**1.5*(n===N.jo?4:5),lit?.45:n===N.jo?.3:.25)}
-    for(const n of DEPTH.on?[...all].sort((a,b)=>a.k-b.k):all)if(!n.gone)ball(n.x,n.y,n.r*S*(n.k||1)**1.5*(1+.28*n.bump+(n===held||(n.el||n.me).matches(':hover,:focus-visible')?.25:0)),n.col);
+    for(const n of all)if(!n.gone){const lit=n===held||(n.el||n.me).matches(':hover,:focus-visible');glow(n.col,n.x,n.y,n.r*S*n.k**1.3*(n===N.jo?4:5),lit?.45:n===N.jo?.3:.25)}
+    for(const n of [...all].sort((a,b)=>a.k-b.k))if(!n.gone)ball(n.x,n.y,n.r*S*n.k**1.3*(1+.28*n.bump+(n===held||(n.el||n.me).matches(':hover,:focus-visible')?.25:0)),n.col);
     // the cursor reaches for whatever is close, as in the library
     if(mx>0&&cam.z<1.05){cx.lineWidth=.6;const near=all.map(p=>({p,d:Math.hypot(p.x-mx,p.y-my)})).filter(o=>o.d<170).sort((a,b)=>a.d-b.d).slice(0,5);for(const o of near)line({x:mx,y:my},o.p,'#fff',on*.5*(1-o.d/170))}
     cx.globalAlpha=1;
   }
   cx.restore();
-  if(deep)unsee();
   if(on&&filling){filling=false;for(const o of spokes)for(const c of o.chars)c.style.opacity=''}hub.classList.toggle('intro',!on);hub.classList.toggle('ready',!!on);
   requestAnimationFrame(frame);
 }
 function run(){if(!running){running=true;last=performance.now();requestAnimationFrame(frame)}}
 addEventListener('resize',size);size();
 hub.addEventListener('pointermove',e=>{
-  if(T>END&&!held&&mx>0)pluck(mx,my,e.clientX,e.clientY);
+  if(T>END&&!held&&!hand&&mx>0)pluck(mx,my,e.clientX,e.clientY);
   if(e.pointerType==='mouse'||held){mx=e.clientX;my=e.clientY}
+  const now=performance.now();
+  if(hand){TURN.drag(e.clientX-hand.x,e.clientY-hand.y,Math.max(8,now-hand.at)/1000);hand={x:e.clientX,y:e.clientY,at:now};return}
   if(!held)return;
-  const now=performance.now(),dt=Math.max(8,now-grab.at)/1000,at3=DEPTH.on?DEPTH.find(e.clientX+grab.dx-W/2,e.clientY+grab.dy-H/2+16,held.z):null,x=at3?W/2+at3.x:e.clientX+grab.dx,y=at3?H/2-16+at3.y:e.clientY+grab.dy;
-  held.vx=(x-held.x)/dt*.5;held.vy=(y-held.y)/dt*.5;held.x=x;held.y=y;grab.at=now;
+  // it moves in the plane that faces the viewer, at the depth it had
+  const dt=Math.max(8,now-grab.at)/1000,k=TURN.size(grab.z),p=TURN.back((e.clientX+grab.dx-W/2)/k,(e.clientY+grab.dy-H/2+16)/k,grab.z);
+  held.v=p.map((v,i)=>(v-held.p[i])/dt*.5);held.p=p;grab.at=now;
   grab.far=Math.max(grab.far,Math.hypot(e.clientX-grab.x,e.clientY-grab.y));
 });
 hub.addEventListener('pointerleave',()=>{if(!held)mx=-999});
 hub.addEventListener('pointerdown',e=>{
   if(T<FLY){T=FLY;return} // tap to skip the intro
-  if(T<END||calm||e.button>0)return;if(!DEPTH.on)for(const n of all)n.X=n.Y=undefined;
-  const near=all.map(n=>({n,d:n.el&&n.el.contains(e.target)?0:Math.hypot((n.X??n.x)-e.clientX,(n.Y??n.y)-e.clientY)})).sort((a,b)=>a.d-b.d)[0];
-  if(near.d>42)return;
-  held=near.n;grab={dx:(held.X??held.x)-e.clientX,dy:(held.Y??held.y)-e.clientY,x:e.clientX,y:e.clientY,far:0,at:performance.now()};
+  if(T<END||calm||e.button>0)return;
+  const near=all.map(n=>({n,d:n.el&&n.el.contains(e.target)?0:Math.hypot(n.x-e.clientX,n.y-e.clientY)})).sort((a,b)=>a.d-b.d)[0];
+  if(near.d>42){hand={x:e.clientX,y:e.clientY,at:performance.now()};hub.setPointerCapture(e.pointerId);return} // empty space turns everything
+  held=near.n;grab={dx:held.x-e.clientX,dy:held.y-e.clientY,z:held.z,x:e.clientX,y:e.clientY,far:0,at:performance.now()};
   hub.setPointerCapture(e.pointerId);
 });
 function drop(e){
+  if(hand){if(performance.now()-hand.at>90)TURN.speed=TURN.tip=0;hand=null;return}
   if(!held)return;
-  const n=held,tap=grab.far<7&&e.type==='pointerup';held=null;
-  if(!tap&&n!==N.jo&&grab.far>=7){const still=performance.now()-grab.at>90,c=v=>Math.max(-70,Math.min(70,still?0:v*.12));keep(n,n.x+c(n.vx),n.y+c(n.vy))}
-  const cap=1400,v=Math.hypot(n.vx,n.vy);if(performance.now()-grab.at>90)n.vx=n.vy=0;else if(v>cap){n.vx*=cap/v;n.vy*=cap/v}
+  const n=held,tap=grab.far<7&&e.type==='pointerup',still=performance.now()-grab.at>90,v=still?0:Math.hypot(...n.v);held=null;
+  n.v=n.v.map(x=>v?x*Math.min(1,1400/v):0);
+  if(!tap&&n!==N.jo&&grab.far>=7){const l=v?Math.min(1,70/(v*.12)):0;keep(n,n.p.map((x,i)=>x+n.v[i]*.12*l))}
   if(e.pointerType!=='mouse')mx=-999;
   if(tap&&!(e.metaKey||e.ctrlKey||e.shiftKey))go(n);
 }
@@ -432,7 +426,7 @@ function fly(n,from,to,ms,done){ // from is a place, to is a function, since the
   };
   go(t0);
 }
-const spot=n=>({x:n.X??n.x,y:n.Y??n.y,r:n.r*S,glow:1});
+const spot=n=>({x:n.x,y:n.y,r:n.r*S*n.k**1.3,glow:1});
 const link=k=>document.querySelector(`nav a[href="#${k}"]`);
 const marker=k=>{const r=link(k).querySelector('i').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2,r:r.width/2}};
 function settle(){trip++;dot.hidden=true;all.forEach(n=>{n.gone=false;n.at=null});document.querySelectorAll('nav .wait').forEach(a=>a.classList.remove('wait'))}

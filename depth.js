@@ -1,25 +1,23 @@
-// A trial: open the site with ?3d and the dots sit at different depths, turning gently
-// with the mouse (or by themselves on a phone). ?2d turns it off again.
-const DEPTH={on:false,yaw:0,pitch:0,amount:0,far:900,
-  // the view leans towards the pointer; px and py run from -1 to 1, or are null without a mouse
-  turn(dt,px,py,still){
-    this.amount+=(1-this.amount)*(1-Math.exp(-1.6*dt));
-    if(still)return; // nothing turns under a dot that is being dragged
-    const t=performance.now()/1000,a=px==null?.42:.4*px+.08*Math.sin(t*.25),b=px==null?.22:-.28*py+.05*Math.cos(t*.2);
-    const y=px==null?a*Math.sin(t*.3):a,p=px==null?b*Math.cos(t*.23):b,e=1-Math.exp(-2.6*dt);
-    this.yaw+=(y-this.yaw)*e;this.pitch+=(p-this.pitch)*e;
+// The view: the network turns slowly around its centre, and dragging empty space turns it by hand.
+// Positions are [x,y,z] from the centre; z points away from the viewer.
+const TURN={yaw:0,pitch:.13,level:.13,speed:0,tip:0,way:1,far:1300,cy:1,sy:0,cp:1,sp:0,
+  set(){this.pitch=Math.max(-1.1,Math.min(1.1,this.pitch));this.cy=Math.cos(this.yaw);this.sy=Math.sin(this.yaw);this.cp=Math.cos(this.pitch);this.sp=Math.sin(this.pitch)},
+  // carry on turning; hold brings it gently to a stop
+  spin(dt,rate,hold){
+    this.speed+=((hold?0:rate*this.way)-this.speed)*(1-Math.exp(-(hold?5:1.5)*dt));this.tip*=Math.exp(-4*dt);
+    this.yaw+=this.speed*dt;this.pitch+=this.tip*dt;
+    if(!hold)this.pitch+=(this.level-this.pitch)*(1-Math.exp(-.35*dt)); // a tilt by hand slowly levels out
+    this.set();
   },
-  // a point measured from the middle of the view, to where it is seen and how large (k)
-  see(x,y,z){
-    const A=this.amount,a=this.yaw*A,b=this.pitch*A;z*=A;
-    const X=x*Math.cos(a)+z*Math.sin(a),q=z*Math.cos(a)-x*Math.sin(a),Y=y*Math.cos(b)-q*Math.sin(b),Z=q*Math.cos(b)+y*Math.sin(b),k=this.far/(this.far+Z);
-    return{x:X*k,y:Y*k,k};
+  // turned by hand: what is nearest follows the pointer
+  drag(dx,dy,dt){
+    const a=-dx*.0055,b=dy*.0045;this.yaw+=a;this.pitch+=b;this.set();
+    this.speed+=(a/dt-this.speed)*.5;this.tip+=(b/dt-this.tip)*.5;if(Math.abs(dx)>1)this.way=a<0?-1:1;
   },
-  // the other way: which point at depth z is seen at (px,py)
-  find(px,py,z){let x=px,y=py;for(let i=0;i<12;i++){const s=this.see(x,y,z);x+=(px-s.x)/s.k;y+=(py-s.y)/s.k}return{x,y}}
+  // world to view, and back
+  out(x,y,z){const q=z*this.cy-x*this.sy;return[x*this.cy+z*this.sy,y*this.cp-q*this.sp,q*this.cp+y*this.sp]},
+  back(X,Y,Z){const y=Y*this.cp+Z*this.sp,q=Z*this.cp-Y*this.sp;return[X*this.cy-q*this.sy,y,X*this.sy+q*this.cy]},
+  size(Z){return this.far/Math.max(this.far*.25,this.far+Z)}, // how large something at that depth looks
+  see(x,y,z){const v=this.out(x,y,z),k=this.size(v[2]);return{x:v[0]*k,y:v[1]*k,z:v[2],k}}
 };
-try{
-  if(/[?&]3d\b/.test(location.search))sessionStorage.depth='1';
-  if(/[?&]2d\b/.test(location.search))delete sessionStorage.depth;
-  DEPTH.on=sessionStorage.depth==='1'&&!matchMedia('(prefers-reduced-motion:reduce)').matches;
-}catch{}
+TURN.set();
