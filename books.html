@@ -405,6 +405,46 @@ function glow(col,x,y,r,al){
   gx.globalAlpha=al;gx.drawImage(c,x-r,y-r,r*2,r*2);gx.globalAlpha=1;
 }
 // A dark edge around letters keeps them readable over lines, without a black box
+// A category's name is scrambled and upside down until it is pointed at; then it turns over, letter by letter.
+// Without a mouse there is no pointing, so there the category nearest to the viewer reads itself out.
+const noHover=window.matchMedia('(hover:none)');
+let front=null,named=0;
+function scramble(cn){
+  const w=cn.label;let t=[...w];
+  do{for(let i=t.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[t[i],t[j]]=[t[j],t[i]];}}while(t.filter((c,i)=>c===w[i]).length>w.length/3);
+  cn.mixed=t;cn.read=0;cn.swap=performance.now()+1500+Math.random()*3000;cn.moved=[];
+}
+function readNames(){
+  const now=performance.now(),dt=Math.min(.05,(now-named)/1000);named=now;
+  if(noHover.matches&&!mouseOn){
+    const depth=c=>TURN.out(c.x,c.y,c.z)[2],near=catNodes.reduce((a,b)=>depth(b)<depth(a)?b:a);
+    if(!front||depth(near)<depth(front)-25)front=near;
+  }else front=null;
+  catNodes.forEach(cn=>{
+    const on=cn===held||cn===front||hoveredCat===cn.id||focusedCat===cn.cat;
+    cn.read=calm?+on:Math.max(0,Math.min(1,cn.read+(on?dt/.55:-dt/.7)));
+    if(!calm&&!cn.read&&now>cn.swap){ // now and then two letters trade places
+      const t=cn.mixed,i=Math.random()*t.length|0,j=(i+1+Math.random()*(t.length-1)|0)%t.length,w=cn.label;
+      if(t[j]!==w[i]&&t[i]!==w[j]){[t[i],t[j]]=[t[j],t[i]];cn.moved=[i,j];}
+      cn.swap=now+1500+Math.random()*3000;cn.at=now;
+    }
+  });
+}
+function drawName(cn,x,y){
+  const w=cn.label,n=w.length,cw=gx.measureText('m').width,size=parseFloat(gx.font),mid=y-size*.28,now=performance.now();
+  cn.word={x,y:mid,w:n*cw/2+6,h:size*.7+3};
+  if(cn.read>=1){halo(w,x,y);gx.fillText(w,x,y);return;}
+  const alpha=gx.globalAlpha,letters=[...w].map((right,i)=>{
+    const p=Math.max(0,Math.min(1,(cn.read*(n+4)-i)/4)),e=p*p*(3-2*p); // each letter starts a little after the one before
+    const busy=p>0&&p<.7||cn.moved.includes(i)&&now-cn.at<260;
+    return{c:busy?w[(Math.floor(now/55)*7+i*5)%n]:p>=.7?right:cn.mixed[i],x:x+(i-(n-1)/2)*cw,turn:Math.PI*(1-e),a:.72+.28*e};
+  });
+  for(const back of[true,false])for(const l of letters){ // all the dark edges first, so none covers a letter
+    gx.save();gx.translate(l.x,mid);gx.rotate(l.turn);gx.globalAlpha=alpha*(back?1:l.a);
+    if(back)halo(l.c,0,size*.28);else gx.fillText(l.c,0,size*.28);
+    gx.restore();
+  }
+}
 function halo(t,x,y){gx.strokeStyle='rgba(0,0,0,0.85)';gx.lineWidth=5;gx.lineJoin='round';gx.strokeText(t,x,y);}
 const catOf=catHome;
 
@@ -500,6 +540,7 @@ function drawGraph(){
   });
 
   // ── CAT NODES ──
+  readNames();
   [...visibleCatNodes].sort((a,b)=>TURN.out(b.x,b.y,b.z)[2]-TURN.out(a.x,a.y,a.z)[2]).forEach(cn=>{
     const s=w2s(cn.x,cn.y,cn);
     const col=CAT_COLORS[cn.cat];
@@ -511,7 +552,7 @@ function drawGraph(){
     gx.font=`${Math.round(13*Math.max(0.93,Math.min(zoom,1.2)))}px 'Courier New',monospace`;
     gx.textAlign='center';
     gx.fillStyle=isHov||isFoc?'#fff':`rgba(255,255,255,${Math.max(.45,Math.min(.95,.85+(s.k-1)*1.5))})`;
-    halo(cn.label,s.x,s.y-r-8);gx.fillText(cn.label,s.x,s.y-r-8);
+    drawName(cn,s.x,s.y-r-8);
   });
 
   // ── CENTER NODE ──
@@ -572,6 +613,8 @@ function drawCursor(){
   ux.strokeStyle='rgba(0,0,0,0.8)';ux.lineWidth=1.5;
   ux.beginPath();ux.arc(mouseX,mouseY,5,0,Math.PI*2);ux.stroke();
 }
+
+catNodes.forEach(scramble);
 
 // ── LOOP ──
 let last=performance.now();
@@ -678,7 +721,9 @@ function pick(x,y,reach){
     if(c){const s=w2s(n.x,n.y,n),dx=Math.abs(s.x-x),dy=Math.abs(s.y-y);if(dx<c.w/2&&dy<c.h/2){const d=Math.hypot(dx,dy)-1000;if(d<bd){bd=d;best=n;}}}
     else test(n,0);
   });
-  return best;
+  // a category's word counts as its dot, unless a book is right under the pointer
+  const word=bd>5&&!focusedCat&&catNodes.find(n=>n.word&&Math.abs(x-n.word.x)<n.word.w&&Math.abs(y-n.word.y)<n.word.h);
+  return word||best;
 }
 gc.addEventListener('pointerdown',e=>{
   if(e.button>0)return;
