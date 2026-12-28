@@ -1,3 +1,15 @@
+// The page about you, opened from the jo dot. links is a list of ["name","address"].
+const ABOUT={
+  name:"josiah prince gomez",
+  text:[
+    "i design what i want"
+  ],
+  links:[
+    ["instagram @josiahp.g","https://www.instagram.com/josiahp.g/"],
+    ["josiahprincegomez@gmail.com","mailto:josiahprincegomez@gmail.com"],
+    ["+60 17 555 8140","https://wa.me/60175558140"]
+  ]
+};
 // Your work. Put images in the work/ folder, then add a line to WORK.
 // stage is optional, and shows after the project name.
 // kind is "drawings", "models" or "concepts". Images show in the order listed here.
