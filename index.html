@@ -101,6 +101,7 @@ figcaption{padding-top:10px;color:rgba(255,255,255,.7)}
 </style>
 </head>
 <body>
+<script src="depth.js?v=74fd3085"></script>
 <script src="grain.js?v=5f5ed325"></script>
 <main id="hub" aria-label="jochive">
   <canvas id="net" aria-hidden="true"></canvas>
@@ -166,7 +167,16 @@ function size(){
   for(const n of spokes){n.m.x=(n.x+N.jo.x)/2;n.m.y=(n.y+N.jo.y)/2;n.m.vx=n.m.vy=0}
   N.jo.name=nameX();place();setName();
 }
-function place(){const c=cam,z=c.z;me.style.transform=`translate(${c.n.x+(N.jo.x-c.n.x)*z}px,${c.n.y+(N.jo.y-c.n.y)*z}px)`;for(const n of spokes)n.el.style.transform=`translate(${c.n.x+(n.x-c.n.x)*z}px,${c.n.y+(n.y-c.n.y)*z+(1-2*n.side)*(n.r*S*z-2)}px) translate(-50%,${-100*n.side}%)`}
+// 3D trial: work out where every dot is seen, draw with those places, then put the real ones back
+const Z=new Map([[N.jo,0],[N.drawings,150],[N.models,-170],[N.concepts,120],[N.books,-130]]);
+function see(){
+  if(!DEPTH.on)return;
+  const ox=W/2,oy=H/2-16,t=clock;
+  for(const n of all){n.z=(Z.get(n)+22*Math.sin(t*.5+n.ph))*S;const s=DEPTH.see(n.x-ox,n.y-oy,n.z);n.real=[n.x,n.y];n.x=n.X=ox+s.x;n.y=n.Y=oy+s.y;n.k=s.k}
+  for(const n of spokes){const m=n.m,s=DEPTH.see(m.x-ox,m.y-oy,n.z/2);n.mid=[m.x,m.y];m.x=ox+s.x;m.y=oy+s.y}
+}
+function unsee(){if(!DEPTH.on)return;for(const n of all)[n.x,n.y]=n.real;for(const n of spokes)[n.m.x,n.m.y]=n.mid}
+function place(){const c=cam,z=c.z;me.style.transform=`translate(${c.n.x+(N.jo.x-c.n.x)*z}px,${c.n.y+(N.jo.y-c.n.y)*z}px)`;for(const n of spokes)n.el.style.transform=`translate(${c.n.x+(n.x-c.n.x)*z}px,${c.n.y+(n.y-c.n.y)*z+(1-2*n.side)*(n.r*S*z*(n.k||1)-2)}px) translate(-50%,${-100*n.side}%)`}
 
 // ── MOVEMENT ──
 // Every dot is a weight on a soft spring to its home. The lines are elastic: stretch one
@@ -340,7 +350,8 @@ function ball(x,y,r,col){cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle=col;cx.fi
 function frame(now){
   if(hub.hidden){running=false;return}
   const dt=Math.min(.05,(now-last)/1000||0);last=now;T+=dt;
-  if(!calm&&T>LAND){for(let i=0;i<4;i++)step(dt/4);place()}
+  if(!calm&&T>LAND){for(let i=0;i<4;i++)step(dt/4);if(!DEPTH.on)place()}
+  const deep=DEPTH.on&&T>=END;if(deep){DEPTH.turn(dt,mx>0?mx/W*2-1:null,my/H*2-1,!!held);see();place()}
   cam.z+=(cam.to-cam.z)*(1-Math.exp(-(cam.to>1?7:5)*dt));
   const on=T>=END?1:0;
   cx.clearRect(0,0,W,H);cx.save();cx.textRendering='geometricPrecision'; // text moves by parts of a pixel
@@ -355,13 +366,14 @@ function frame(now){
   else{cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.font="14px 'Courier New',monospace";cx.fillText('jo',N.jo.x+N.jo.name,N.jo.y+34*S)}
   if(on>0){
     cx.globalAlpha=on;
-    for(const n of all)if(!n.gone){const lit=n===held||(n.el||n.me).matches(':hover,:focus-visible');glow(n.col,n.x,n.y,n.r*S*(n===N.jo?4:5),lit?.45:n===N.jo?.3:.25)}
-    for(const n of all)if(!n.gone)ball(n.x,n.y,n.r*S*(1+.28*n.bump+(n===held||(n.el||n.me).matches(':hover,:focus-visible')?.25:0)),n.col);
+    for(const n of all)if(!n.gone){const lit=n===held||(n.el||n.me).matches(':hover,:focus-visible');glow(n.col,n.x,n.y,n.r*S*(n.k||1)**1.5*(n===N.jo?4:5),lit?.45:n===N.jo?.3:.25)}
+    for(const n of DEPTH.on?[...all].sort((a,b)=>a.k-b.k):all)if(!n.gone)ball(n.x,n.y,n.r*S*(n.k||1)**1.5*(1+.28*n.bump+(n===held||(n.el||n.me).matches(':hover,:focus-visible')?.25:0)),n.col);
     // the cursor reaches for whatever is close, as in the library
     if(mx>0&&cam.z<1.05){cx.lineWidth=.6;const near=all.map(p=>({p,d:Math.hypot(p.x-mx,p.y-my)})).filter(o=>o.d<170).sort((a,b)=>a.d-b.d).slice(0,5);for(const o of near)line({x:mx,y:my},o.p,'#fff',on*.5*(1-o.d/170))}
     cx.globalAlpha=1;
   }
   cx.restore();
+  if(deep)unsee();
   if(on&&filling){filling=false;for(const o of spokes)for(const c of o.chars)c.style.opacity=''}hub.classList.toggle('intro',!on);hub.classList.toggle('ready',!!on);
   requestAnimationFrame(frame);
 }
@@ -371,17 +383,17 @@ hub.addEventListener('pointermove',e=>{
   if(T>END&&!held&&mx>0)pluck(mx,my,e.clientX,e.clientY);
   if(e.pointerType==='mouse'||held){mx=e.clientX;my=e.clientY}
   if(!held)return;
-  const now=performance.now(),dt=Math.max(8,now-grab.at)/1000,x=e.clientX+grab.dx,y=e.clientY+grab.dy;
+  const now=performance.now(),dt=Math.max(8,now-grab.at)/1000,at3=DEPTH.on?DEPTH.find(e.clientX+grab.dx-W/2,e.clientY+grab.dy-H/2+16,held.z):null,x=at3?W/2+at3.x:e.clientX+grab.dx,y=at3?H/2-16+at3.y:e.clientY+grab.dy;
   held.vx=(x-held.x)/dt*.5;held.vy=(y-held.y)/dt*.5;held.x=x;held.y=y;grab.at=now;
   grab.far=Math.max(grab.far,Math.hypot(e.clientX-grab.x,e.clientY-grab.y));
 });
 hub.addEventListener('pointerleave',()=>{if(!held)mx=-999});
 hub.addEventListener('pointerdown',e=>{
   if(T<FLY){T=FLY;return} // tap to skip the intro
-  if(T<END||calm||e.button>0)return;
-  const near=all.map(n=>({n,d:n.el&&n.el.contains(e.target)?0:Math.hypot(n.x-e.clientX,n.y-e.clientY)})).sort((a,b)=>a.d-b.d)[0];
+  if(T<END||calm||e.button>0)return;if(!DEPTH.on)for(const n of all)n.X=n.Y=undefined;
+  const near=all.map(n=>({n,d:n.el&&n.el.contains(e.target)?0:Math.hypot((n.X??n.x)-e.clientX,(n.Y??n.y)-e.clientY)})).sort((a,b)=>a.d-b.d)[0];
   if(near.d>42)return;
-  held=near.n;grab={dx:held.x-e.clientX,dy:held.y-e.clientY,x:e.clientX,y:e.clientY,far:0,at:performance.now()};
+  held=near.n;grab={dx:(held.X??held.x)-e.clientX,dy:(held.Y??held.y)-e.clientY,x:e.clientX,y:e.clientY,far:0,at:performance.now()};
   hub.setPointerCapture(e.pointerId);
 });
 function drop(e){
@@ -420,7 +432,7 @@ function fly(n,from,to,ms,done){ // from is a place, to is a function, since the
   };
   go(t0);
 }
-const spot=n=>({x:n.x,y:n.y,r:n.r*S,glow:1});
+const spot=n=>({x:n.X??n.x,y:n.Y??n.y,r:n.r*S,glow:1});
 const link=k=>document.querySelector(`nav a[href="#${k}"]`);
 const marker=k=>{const r=link(k).querySelector('i').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2,r:r.width/2}};
 function settle(){trip++;dot.hidden=true;all.forEach(n=>{n.gone=false;n.at=null});document.querySelectorAll('nav .wait').forEach(a=>a.classList.remove('wait'))}

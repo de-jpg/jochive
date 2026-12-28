@@ -106,6 +106,7 @@ button.sr:hover{color:#fff;}
 </style>
 </head>
 <body>
+<script src="depth.js?v=74fd3085"></script>
 <script src="grain.js?v=5f5ed325"></script>
 <canvas id="gc"></canvas>
 <canvas id="uc"></canvas>
@@ -183,8 +184,14 @@ let camX=0,camY=0,zoom=homeZoom();
 let targetCamX=0,targetCamY=0,targetZoom=zoom;
 window.addEventListener('resize',()=>{resize();if(!focusedCat&&Math.hypot(targetCamX,targetCamY)<1)targetZoom=homeZoom();});
 let spread=1; // 0 while the library is still a single dot
-function w2s(wx,wy){return{x:(wx*spread+camX)*zoom+W/2,y:(wy*spread+camY)*zoom+H/2};}
-function s2w(sx,sy){return{x:(sx-W/2)/zoom-camX,y:(sy-H/2)/zoom-camY};}
+function w2s(wx,wy,n){
+  if(DEPTH.on&&n){const s=DEPTH.see((wx*spread+camX),(wy*spread+camY),(n.z||0)*spread);return{x:s.x*zoom+W/2,y:s.y*zoom+H/2,k:s.k};}
+  return{x:(wx*spread+camX)*zoom+W/2,y:(wy*spread+camY)*zoom+H/2,k:1};
+}
+function s2w(sx,sy,n){
+  if(DEPTH.on&&n){const p=DEPTH.find((sx-W/2)/zoom,(sy-H/2)/zoom,n.z||0);return{x:p.x-camX,y:p.y-camY};}
+  return{x:(sx-W/2)/zoom-camX,y:(sy-H/2)/zoom-camY};
+}
 
 // ── NODES ──
 // Center node = search engine
@@ -268,6 +275,11 @@ function wake(){
   catNodes.forEach(c=>{c.mid={x:(c.x+centerNode.x)/2,y:(c.y+centerNode.y)/2,vx:0,vy:0};});
   bookNodes.forEach((n,i)=>{const c=catHome[n.book.cat];n.ox=n.x-c.x;n.oy=n.y-c.y;n.k=26+(i*7%11)*2.4;n.vx=n.vy=0;});
   spaceOut();
+}
+// 3D trial: categories sit nearer or further, and the books of each make a ball around it
+if(DEPTH.on){
+  catNodes.forEach((c,i)=>{c.z=[-150,110,-90,150,-120,90][i%6];});centerNode.z=0;
+  bookNodes.forEach((n,i)=>{const c=catHome[n.book.cat],d=Math.hypot(n.x-c.x,n.y-c.y),side=(i*.618%1)*2-1;n.z=c.z+Math.sqrt(Math.max(30**2,135**2-d*d))*side;});
 }
 function rearrange(cat){ // find the new places for one category; the dots then glide to them
   const c=catHome[cat],now=[...hubs,...bookNodes].map(n=>[n,n.x,n.y,n.vx,n.vy]);
@@ -457,7 +469,7 @@ function drawCover(bn,s,al,big){
   const im=coverImage(bn.book),box=coverBox(bn);
   if(!im||!box)return 0;
   const a=coverAmount*(calm?1:Math.min(1,(performance.now()-im.at)/300)),g=(0.4+0.6*a)*(big?1.18:1);
-  const w=box.w*g,h=box.h*g,out=getStatus(bn.book);
+  const w=box.w*g*s.k,h=box.h*g*s.k,out=getStatus(bn.book);
   gx.globalAlpha=a;
   gx.fillStyle='#000';gx.fillRect(s.x-w/2,s.y-h/2,w,h);
   gx.globalAlpha=a*(out?0.35:al);
@@ -497,14 +509,14 @@ function drawGraph(){
   // Center → cat nodes
   if(!focusedCat){
     catNodes.forEach(cn=>{
-      const sc=w2s(centerNode.x,centerNode.y);
-      const sn=w2s(cn.x,cn.y);
+      const sc=w2s(centerNode.x,centerNode.y,centerNode);
+      const sn=w2s(cn.x,cn.y,cn);
       const col=CAT_COLORS[cn.cat];
       const g=gx.createLinearGradient(sc.x,sc.y,sn.x,sn.y);
       g.addColorStop(0,hexA(col,0.35));g.addColorStop(1,hexA(col,0.08));
       gx.strokeStyle=g;gx.lineWidth=1.2;
       gx.beginPath();gx.moveTo(sc.x,sc.y);
-      if(swinging){const m=w2s(cn.mid.x,cn.mid.y);gx.quadraticCurveTo(m.x*2-(sc.x+sn.x)/2,m.y*2-(sc.y+sn.y)/2,sn.x,sn.y);}else gx.lineTo(sn.x,sn.y);
+      if(swinging){const m=w2s(cn.mid.x,cn.mid.y,{z:(cn.z||0)/2});gx.quadraticCurveTo(m.x*2-(sc.x+sn.x)/2,m.y*2-(sc.y+sn.y)/2,sn.x,sn.y);}else gx.lineTo(sn.x,sn.y);
       gx.stroke();
     });
   }
@@ -512,21 +524,21 @@ function drawGraph(){
   // Cat → book edges: one stroke for each colour
   const live=[];
   visibleCatNodes.forEach(cn=>{
-    const sc=w2s(cn.x,cn.y);
+    const sc=w2s(cn.x,cn.y,cn);
     gx.strokeStyle=hexA(CAT_COLORS[cn.cat],hoveredBook?0.06:0.21);gx.lineWidth=0.6;gx.beginPath();
     filteredBooks.forEach(bn=>{
       if(bn.book.cat!==cn.cat)return;
       if(bn===hoveredBook||connected.has(bn)){live.push(bn);return;}
-      const sb=w2s(bn.x,bn.y);gx.moveTo(sc.x,sc.y);gx.lineTo(sb.x,sb.y);
+      const sb=w2s(bn.x,bn.y,bn);gx.moveTo(sc.x,sc.y);gx.lineTo(sb.x,sb.y);
     });
     gx.stroke();
   });
   live.forEach(bn=>{
-    const cn=catOf[bn.book.cat],sc=w2s(cn.x,cn.y),sb=w2s(bn.x,bn.y),col=CAT_COLORS[bn.book.cat];
+    const cn=catOf[bn.book.cat],sc=w2s(cn.x,cn.y,cn),sb=w2s(bn.x,bn.y,bn),col=CAT_COLORS[bn.book.cat];
     gx.strokeStyle=hexA(col,bn===hoveredBook?0.52:0.38);gx.lineWidth=1.5;
     gx.beginPath();gx.moveTo(sc.x,sc.y);gx.lineTo(sb.x,sb.y);gx.stroke();
     if(bn!==hoveredBook){
-      const sh=w2s(hoveredBook.x,hoveredBook.y);
+      const sh=w2s(hoveredBook.x,hoveredBook.y,hoveredBook);
       gx.strokeStyle=hexA(col,0.3);gx.lineWidth=0.6;gx.setLineDash([3,4]);
       gx.beginPath();gx.moveTo(sh.x,sh.y);gx.lineTo(sb.x,sb.y);gx.stroke();gx.setLineDash([]);
     }
@@ -535,14 +547,14 @@ function drawGraph(){
   // ── BOOK NODES ──
   const labels=[];
   // the hovered book is drawn last, so nothing covers it
-  [...filteredBooks].sort((a,b)=>(a===hoveredBook)-(b===hoveredBook)).forEach(bn=>{
-    const s=w2s(bn.x,bn.y);
+  [...filteredBooks].sort((a,b)=>(a===hoveredBook)-(b===hoveredBook)||(DEPTH.on?DEPTH.see(a.x,a.y,a.z).k-DEPTH.see(b.x,b.y,b.z).k:0)).forEach(bn=>{
+    const s=w2s(bn.x,bn.y,bn);
     if(s.x<-40||s.x>W+40||s.y<-40||s.y>H+40)return;
     const col=CAT_COLORS[bn.book.cat];
     const isHov=hoveredBook===bn,isSel=selectedBook===bn;
     const isConn=!isHov&&connected.has(bn);
-    let r=(isSel?7:isHov?6.5:isConn?5:4)*Math.max(0.8,Math.min(zoom*1.1,2));
-    const al=isHov||isSel?1:isConn?0.9:(hoveredBook?0.3:0.9);
+    let r=s.k**1.6*(isSel?7:isHov?6.5:isConn?5:4)*Math.max(0.8,Math.min(zoom*1.1,2));
+    const al=isHov||isSel?1:isConn?0.9:(hoveredBook?0.3:0.9)*(DEPTH.on?Math.max(.4,Math.min(1,1+(s.k-1)*2.2)):1); // further is dimmer
     if(isHov||isSel||isConn){
       glow(col,s.x,s.y,r*5,isHov||isSel?0.45:0.2);
     }
@@ -575,10 +587,10 @@ function drawGraph(){
 
   // ── CAT NODES ──
   visibleCatNodes.forEach(cn=>{
-    const s=w2s(cn.x,cn.y);
+    const s=w2s(cn.x,cn.y,cn);
     const col=CAT_COLORS[cn.cat];
     const isHov=hoveredCat===cn.id,isFoc=focusedCat===cn.cat;
-    const r=(isFoc?14:isHov?13:10)*Math.max(0.75,Math.min(zoom,1.5));
+    const r=s.k**1.6*(isFoc?14:isHov?13:10)*Math.max(0.75,Math.min(zoom,1.5));
     glow(col,s.x,s.y,r*5,isHov||isFoc?0.45:0.25);
     gx.fillStyle=col;gx.beginPath();gx.arc(s.x,s.y,r,0,Math.PI*2);gx.fill();
     // Label
@@ -590,7 +602,7 @@ function drawGraph(){
 
   // ── CENTER NODE ──
   if(!focusedCat){
-    const sc=w2s(centerNode.x,centerNode.y);
+    const sc=w2s(centerNode.x,centerNode.y,centerNode);
     const r=12*Math.max(0.8,Math.min(zoom,1.5));
     glow('#ffffff',sc.x,sc.y,r*4,0.3);
     gx.fillStyle='rgba(255,255,255,0.85)';
@@ -625,7 +637,7 @@ function drawCursor(){
     const all=focusedCat?bookNodes.filter(bn=>bn.book.cat===focusedCat):bookNodes;
     const cands=[];
     all.forEach(bn=>{
-      const s=w2s(bn.x,bn.y);
+      const s=w2s(bn.x,bn.y,bn);
       const d=Math.hypot(s.x-mouseX,s.y-mouseY);
       if(d<REACH)cands.push({d,s});
     });
@@ -675,6 +687,7 @@ function loop(){
       swung=now;speed=0;for(let i=0;i<3;i++)speed=swing(Math.min(.04,gone/1000)/3);stale=true;
     }
   }else swung=performance.now();
+  if(DEPTH.on&&!opening.busy){const p=performance.now();DEPTH.turn(Math.min(.05,(p-(DEPTH.at||p))/1000),mouseOn?mouseX/W*2-1:null,mouseY/H*2-1,!!held||coverAmount>.5);DEPTH.at=p;stale=true;}
   const view=[camX,camY,zoom,spread,hoveredBook&&hoveredBook.id,hoveredCat,selectedBook&&selectedBook.id,focusedCat].join();
   // covers may still be loading or fading in
   const fading=coverAmount>0&&(loading>0||coverAmount<.99||bookNodes.some(n=>n.book.img&&n.book.img.at>performance.now()-350));
@@ -742,13 +755,13 @@ function stay(){
 function follow(){camX=targetCamX;camY=targetCamY;zoom=targetZoom;}
 function pick(x,y,reach){
   let best=null,bd=reach;
-  const test=(n,bonus)=>{const s=w2s(n.x,n.y),d=Math.hypot(s.x-x,s.y-y)-bonus;if(d<bd){bd=d;best=n;}};
+  const test=(n,bonus)=>{const s=w2s(n.x,n.y,n),d=Math.hypot(s.x-x,s.y-y)-bonus;if(d<bd){bd=d;best=n;}};
   if(!focusedCat)test(centerNode,8);
   catNodes.forEach(n=>{if(!focusedCat||n.cat===focusedCat)test(n,6);});
   bookNodes.forEach(n=>{
     if(focusedCat&&n.book.cat!==focusedCat)return;
     const c=coverBox(n);
-    if(c){const s=w2s(n.x,n.y),dx=Math.abs(s.x-x),dy=Math.abs(s.y-y);if(dx<c.w/2&&dy<c.h/2){const d=Math.hypot(dx,dy)-1000;if(d<bd){bd=d;best=n;}}}
+    if(c){const s=w2s(n.x,n.y,n),dx=Math.abs(s.x-x),dy=Math.abs(s.y-y);if(dx<c.w/2&&dy<c.h/2){const d=Math.hypot(dx,dy)-1000;if(d<bd){bd=d;best=n;}}}
     else test(n,0);
   });
   return best;
@@ -762,7 +775,7 @@ gc.addEventListener('pointerdown',e=>{
   else if(!calm&&!opening.busy){
     const n=pick(e.clientX,e.clientY,e.pointerType==='mouse'?14:16);
     // with covers showing, a finger on a book moves the page, as there is little space between them
-    if(n&&!(n.isBook&&coverAmount&&e.pointerType!=='mouse')){const s=w2s(n.x,n.y);grip={n,dx:s.x-e.clientX,dy:s.y-e.clientY,at:performance.now()};}
+    if(n&&!(n.isBook&&coverAmount&&e.pointerType!=='mouse')){const s=w2s(n.x,n.y,n);grip={n,dx:s.x-e.clientX,dy:s.y-e.clientY,at:performance.now()};}
   }
 });
 gc.addEventListener('pointermove',e=>{
@@ -772,7 +785,7 @@ gc.addEventListener('pointermove',e=>{
     moved+=Math.hypot(dx,dy);
     if(moved>6&&grip){
       if(!held){wake();held=grip.n;held.vx=held.vy=0;}
-      const w=s2w(e.clientX+grip.dx,e.clientY+grip.dy),now=performance.now(),dt=Math.max(8,now-grip.at)/1000;
+      const w=s2w(e.clientX+grip.dx,e.clientY+grip.dy,held),now=performance.now(),dt=Math.max(8,now-grip.at)/1000;
       held.vx=(w.x-held.x)/dt*.5;held.vy=(w.y-held.y)/dt*.5;held.x=w.x;held.y=w.y;grip.at=now;
     }else if(moved>6){targetCamX+=dx/zoom;targetCamY+=dy/zoom;stay();}
     p.x=e.clientX;p.y=e.clientY;
